@@ -47,7 +47,11 @@ export default function GeocodeInput({
   const listId = useId();
   const rootRef = useRef<HTMLSpanElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const valueRef = useRef<HTMLButtonElement>(null);
   const dropRef = useRef<HTMLDivElement>(null);
+  // Set when the field is about to swap back to the value button while it
+  // holds focus, so focus follows to the button instead of dropping to <body>.
+  const refocusValue = useRef(false);
 
   const [editing, setEditing] = useState(!value);
   const [query, setQuery] = useState("");
@@ -58,6 +62,14 @@ export default function GeocodeInput({
   const [selecting, setSelecting] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const open = editing && touched && query.trim().length >= 2;
+  // The listbox exists only once there are results; loading and "no places"
+  // are status text, not an (empty) listbox.
+  const listOpen = open && results.length > 0;
+  const activeResult = selecting
+    ? results.find((r) => r.id === selecting)
+    : results.filter((r) => r.geometry)[active];
+  const activeIndex = activeResult ? results.indexOf(activeResult) : -1;
+  const optionId = (i: number) => `${listId}-option-${i}`;
 
   function onChange(next: string) {
     setQuery(next);
@@ -139,7 +151,10 @@ export default function GeocodeInput({
     return () => cancelAnimationFrame(raf);
   }, [open]);
 
-  async function choose(r: GeocodeResult) {
+  /** `fromKeyboard`: an Enter pick hands focus to the chosen place. A pointer
+   *  pick doesn't — the field held focus-visible, so the name would light up
+   *  with a keyboard ring right after a click. */
+  async function choose(r: GeocodeResult, fromKeyboard: boolean) {
     if (!r.geometry) return;
     if (selecting) return;
     setSelecting(r.id);
@@ -151,6 +166,8 @@ export default function GeocodeInput({
       { id: r.id, label: r.label, shortLabel: r.shortLabel },
     );
     onSelect(place);
+    refocusValue.current =
+      fromKeyboard && document.activeElement === inputRef.current;
     setEditing(false);
     setQuery("");
     setTouched(false);
@@ -168,14 +185,32 @@ export default function GeocodeInput({
       setActive((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (selectable[active]) choose(selectable[active]);
+      if (selectable[active]) choose(selectable[active], true);
     } else if (e.key === "Escape") {
+      // Close the menu. An empty field keeps focus (combobox convention); a
+      // field editing a chosen place swaps back to it, focus following.
       e.preventDefault();
-      setEditing(!value ? true : false);
+      if (value) {
+        refocusValue.current = true;
+        setEditing(false);
+      }
       setQuery("");
-      inputRef.current?.blur();
     }
   }
+
+  // Arrowing past the visible rows scrolls the highlighted option into view.
+  useEffect(() => {
+    if (!listOpen || activeIndex < 0) return;
+    document
+      .getElementById(`${listId}-option-${activeIndex}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [listOpen, activeIndex, listId]);
+
+  useEffect(() => {
+    if (editing || !refocusValue.current) return;
+    refocusValue.current = false;
+    valueRef.current?.focus();
+  }, [editing]);
 
   function beginEdit() {
     setEditing(true);
@@ -198,6 +233,7 @@ export default function GeocodeInput({
       )}
       {!editing && value ? (
         <button
+          ref={valueRef}
           type="button"
           onClick={beginEdit}
           style={{ color: color?.ink }}
@@ -223,8 +259,11 @@ export default function GeocodeInput({
             prefetchLandMask();
           }}
           role="combobox"
-          aria-expanded={open}
+          aria-expanded={listOpen}
           aria-controls={listId}
+          aria-activedescendant={
+            listOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined
+          }
           aria-autocomplete="list"
           style={{ color: color?.ink, caretColor: "#171717" }}
           className="min-w-[2ch] [field-sizing:content] bg-transparent text-left text-foreground outline-none placeholder:text-foreground/35"
@@ -243,9 +282,12 @@ export default function GeocodeInput({
               refract={false}
               className="rounded-2xl text-left text-base font-normal tracking-normal text-foreground"
             >
-              <div id={listId} role="listbox">
             {loading && results.length === 0 ? (
-              <ul className="space-y-1 p-2">
+              <>
+              <span role="status" className="sr-only">
+                Searching…
+              </span>
+              <ul aria-hidden className="space-y-1 p-2">
                 {[0, 1, 2, 3].map((i) => (
                   <li
                     key={i}
@@ -259,44 +301,60 @@ export default function GeocodeInput({
                   </li>
                 ))}
               </ul>
+              </>
             ) : results.length === 0 ? (
-              <div className="px-4 py-3 text-sm text-muted-foreground">
+              <div role="status" className="px-4 py-3 text-sm text-muted-foreground">
                 No places found
               </div>
             ) : (
-              <ScrollArea viewportClassName="max-h-72">
+              // The scrolling viewport is the listbox itself. Options never take
+              // focus: it stays in the field, which points at the highlighted
+              // one via aria-activedescendant.
+              <ScrollArea
+                viewportClassName="max-h-72"
+                viewportProps={{ id: listId, role: "listbox", "aria-label": "Places" }}
+              >
               {/* While a pick's boundary loads, one shimmer sweeps every
                   string in the list; the picked row keeps its highlight. */}
-              <ShimmerGroup as="ul" active={!!selecting} className="py-1.5">
+              <ShimmerGroup active={!!selecting} className="py-1.5">
                 {results.map((r, i) => {
                   const selectableIndex = results
                     .slice(0, i)
                     .filter((x) => x.geometry).length;
-                  const isActive = selecting
-                    ? selecting === r.id
-                    : !!r.geometry && selectableIndex === active;
+                  const isActive = i === activeIndex;
+                  const unavailable = !r.geometry || !!selecting;
                   const detail = r.geometry
                     ? // `?? label`: responses cached before `detail` existed
                       (r.detail ?? r.label)
                     : "No boundary available";
                   return (
-                    <li key={r.id}>
-                      <button
-                        type="button"
-                        disabled={!r.geometry || !!selecting}
-                        aria-busy={selecting === r.id}
-                        onMouseEnter={() =>
-                          r.geometry && setActive(selectableIndex)
-                        }
-                        onClick={() => choose(r)}
-                        className={cn(
-                          "flex w-full items-center gap-3 px-4 py-2 text-left transition-colors",
-                          r.geometry
-                            ? "cursor-pointer"
-                            : "cursor-default opacity-45",
-                          isActive && "bg-foreground/[0.06]",
-                        )}
-                      >
+                    // Keyboard selection lives on the combobox field (arrows +
+                    // Enter); a click here is the pointer path to the same pick.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- options never hold focus (aria-activedescendant); keys go to the field
+                    <div
+                      key={r.id}
+                      id={optionId(i)}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={isActive}
+                      aria-disabled={unavailable || undefined}
+                      aria-busy={selecting === r.id || undefined}
+                      title={r.label}
+                      onMouseEnter={() =>
+                        r.geometry && !selecting && setActive(selectableIndex)
+                      }
+                      // Pressing an option must not blur the field: focus stays
+                      // put through a pointer pick, then follows to the place.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => !unavailable && choose(r, false)}
+                      className={cn(
+                        "flex w-full items-center gap-3 px-4 py-2 text-left transition-colors",
+                        r.geometry
+                          ? "cursor-pointer"
+                          : "cursor-default opacity-45",
+                        isActive && "bg-foreground/[0.06]",
+                      )}
+                    >
                         <span className="min-w-0 flex-1">
                           <span
                             data-shimmer
@@ -316,14 +374,12 @@ export default function GeocodeInput({
                         <span className="shrink-0 rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/65">
                           <span data-shimmer>{kindLabel(r.kind)}</span>
                         </span>
-                      </button>
-                    </li>
+                    </div>
                   );
                 })}
               </ShimmerGroup>
               </ScrollArea>
             )}
-              </div>
             </Glass>
           </div>,
           document.body,

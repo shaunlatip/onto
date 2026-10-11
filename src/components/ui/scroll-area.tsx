@@ -8,12 +8,16 @@ import { cn } from "@/lib/utils";
 function ScrollArea({
   className,
   viewportClassName,
+  viewportProps,
   children,
   ...props
 }: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
   /** Applied to the scrolling viewport — put height/max-height caps here, not on
    *  the Root, so the overflow (and thus the scrollbar) resolves correctly. */
   viewportClassName?: string;
+  /** Extra attributes for the scrolling viewport, e.g. to make it the listbox
+   *  itself so the scrolling element and the popup are one node. */
+  viewportProps?: React.ComponentProps<typeof ScrollAreaPrimitive.Viewport>;
 }) {
   return (
     <ScrollAreaPrimitive.Root
@@ -22,6 +26,7 @@ function ScrollArea({
       {...props}
     >
       <ScrollAreaPrimitive.Viewport
+        {...viewportProps}
         data-slot="scroll-area-viewport"
         className={cn(
           "focus-visible:ring-ring/50 size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:outline-1",

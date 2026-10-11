@@ -170,7 +170,7 @@ function HomeInner() {
             title="Glass controls"
             aria-label={open ? "Close glass controls" : "Open glass controls"}
             aria-expanded={open}
-            className="flex cursor-pointer items-center whitespace-nowrap px-3.5 py-1.5 text-lg font-bold tracking-tight text-foreground/85 outline-none"
+            className="flex cursor-pointer items-center whitespace-nowrap rounded-xl px-3.5 py-1.5 text-lg font-bold tracking-tight text-foreground/85 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/40"
           >
             Onto
             <span
@@ -214,7 +214,7 @@ function HomeInner() {
             onClick={reset}
             aria-label={resetLabel}
             title={resetLabel}
-            className="grid h-9 w-9 cursor-pointer place-items-center text-foreground/70 outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground active:scale-95"
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-foreground/70 outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/40 active:scale-95"
           >
             <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor" aria-hidden>
               <path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z" />
@@ -232,10 +232,11 @@ function HomeInner() {
         >
           <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-foreground/[0.04] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
           {/* Focus/active state — a light inset ring while a field inside is
-              being edited. Lives on its own layer (not Glass's own border/
-              shadow, which are set inline per the glass config) so it composes
-              cleanly with whatever glass look is active. */}
-          <div className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.6)] transition-opacity duration-200 ease-out-soft group-focus-within:opacity-100" />
+              being edited (a focused place name has its own ring). Lives on
+              its own layer (not Glass's own border/shadow, which are set inline
+              per the glass config) so it composes cleanly with whatever glass
+              look is active. */}
+          <div className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 shadow-[inset_0_0_0_1.5px_rgba(255,255,255,0.6)] transition-opacity duration-200 ease-out-soft group-has-[input:focus]:opacity-100" />
           <PlaceComposer
             reference={reference}
             target={target}
