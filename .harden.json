@@ -1,0 +1,8 @@
+{
+  "profile": "adopt",
+  "url": "http://localhost:3000",
+  "routes": [
+    "/"
+  ],
+  "ignore": []
+}
