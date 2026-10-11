@@ -236,6 +236,65 @@ body {
   }
 }
 
+/* DialKit controls in the Onto settings panel, restyled to the app's own type
+   and density: Urbanist throughout (DialKit ships system-ui + Geist Mono), 12px
+   text, and 28px pill rows on white/10 surfaces — the size, radius and fills
+   of the chip pickers these controls replaced. Dropdowns portal into
+   .dialkit-root, so they pick these up too. */
+.dialkit-root.onto-dial {
+  --dial-row-height: 28px;
+  --dial-row-gap: 6px;
+  --dial-radius: var(--radius); /* = rounded-lg, the old chips' radius */
+  --dial-surface: rgb(255 255 255 / 0.1);
+  --dial-surface-hover: rgb(255 255 255 / 0.2);
+  --dial-surface-active: rgb(255 255 255 / 0.14);
+  --dial-border-hover: rgb(255 255 255 / 0.24);
+  --dial-text-section: rgb(255 255 255 / 0.55);
+  --dial-text-label: rgb(255 255 255 / 0.7);
+  --dial-glass-bg: #11141b;
+  --dial-border: rgb(255 255 255 / 0.1);
+  font-family: var(--font-sans);
+}
+.onto-dial
+  :is(
+    .dialkit-folder-title,
+    .dialkit-slider-label,
+    .dialkit-slider-value,
+    .dialkit-slider-input,
+    .dialkit-select-trigger,
+    .dialkit-select-label,
+    .dialkit-select-value,
+    .dialkit-select-option
+  ) {
+  font-size: 12px;
+}
+.onto-dial .dialkit-folder-title {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.onto-dial :is(.dialkit-slider-value, .dialkit-slider-input) {
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+/* Inset the label past the pill's curve, level with the select labels. */
+.onto-dial .dialkit-slider-label {
+  left: 12px;
+}
+.onto-dial .dialkit-slider-handle {
+  height: 16px;
+}
+.onto-dial :is(.dialkit-select-chevron, .dialkit-folder-icon) {
+  width: 16px;
+  height: 16px;
+}
+.onto-dial .dialkit-select-option {
+  min-height: 28px;
+  padding: 6px 10px;
+  line-height: 16px;
+  /* concentric with the dropdown's radius minus its 4px padding */
+  border-radius: calc(var(--dial-radius) - 4px);
+}
+
 /* Hide MapLibre's default control chrome — geography is the hero. Attribution
    is rendered in the Onto menu instead (see AttributionLine), so we drop the
    on-map controls entirely. */

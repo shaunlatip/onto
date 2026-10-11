@@ -71,17 +71,17 @@ export const GLASS_SLIDERS: {
   max: number;
   step: number;
   branches?: GlassBranch[];
-  fmt?: (v: number) => string;
+  unit?: string; // read out by screen readers; DialKit sliders show the bare number
 }[] = [
-  { key: "blur", label: "Blur", min: 0, max: 30, step: 0.5, fmt: (v) => `${v}px` },
-  { key: "tint", label: "Tint", min: 0, max: 1, step: 0.01, fmt: (v) => v.toFixed(2) },
-  { key: "saturate", label: "Saturate", min: 1, max: 2.6, step: 0.05, fmt: (v) => `${v.toFixed(2)}×` },
-  { key: "border", label: "Border", min: 0, max: 1, step: 0.01, fmt: (v) => v.toFixed(2) },
-  { key: "shadow", label: "Shadow", min: 0, max: 1.5, step: 0.05, fmt: (v) => v.toFixed(2) },
-  { key: "specular", label: "Specular", min: 0, max: 1.2, step: 0.01, fmt: (v) => v.toFixed(2) },
+  { key: "blur", label: "Blur", min: 0, max: 30, step: 0.5, unit: "px" },
+  { key: "tint", label: "Tint", min: 0, max: 1, step: 0.01 },
+  { key: "saturate", label: "Saturate", min: 1, max: 2.6, step: 0.05, unit: "×" },
+  { key: "border", label: "Border", min: 0, max: 1, step: 0.01 },
+  { key: "shadow", label: "Shadow", min: 0, max: 1.5, step: 0.05 },
+  { key: "specular", label: "Specular", min: 0, max: 1.2, step: 0.01 },
   { key: "scale", label: "Displace", min: 0, max: 90, step: 1, branches: ["turbulence", "lens", "chromatic"] },
-  { key: "freq", label: "Turb. freq", min: 0.001, max: 0.03, step: 0.001, branches: ["turbulence"], fmt: (v) => v.toFixed(3) },
-  { key: "chroma", label: "Chromatic", min: 0, max: 20, step: 0.5, branches: ["chromatic"], fmt: (v) => `${v}px` },
+  { key: "freq", label: "Turb. freq", min: 0.001, max: 0.03, step: 0.001, branches: ["turbulence"] },
+  { key: "chroma", label: "Chromatic", min: 0, max: 20, step: 0.5, branches: ["chromatic"], unit: "px" },
   // NOTE: "Rim bevel" is intentionally not a live slider. It rewrites the
   // displacement normal-map *image*, and Chromium won't re-rasterize a
   // backdrop-filter when only its feImage href changes (numeric attrs like

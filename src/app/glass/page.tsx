@@ -1,5 +1,6 @@
 "use client";
 
+import { Slider } from "dialkit";
 import { useEffect, useMemo, useState } from "react";
 import { makeNormalMap } from "@/lib/normalMap";
 import { quickHash } from "@/lib/glass";
@@ -187,41 +188,6 @@ function GlassCard({
 const CMP_W = 270;
 const CMP_H = 175;
 
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-  fmt,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  onChange: (v: number) => void;
-  fmt?: (v: number) => string;
-}) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-[11px] uppercase tracking-wide text-white/55">
-        <span>{label}</span>
-        <span className="tabular-nums text-white/80">{fmt ? fmt(value) : value}</span>
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1 w-full cursor-pointer appearance-none rounded-full bg-white/20 accent-white"
-      />
-    </label>
-  );
-}
 
 export default function GlassLab() {
   const [backdrop, setBackdrop] = useState(BACKDROPS[0]);
@@ -315,7 +281,7 @@ export default function GlassLab() {
 
         {/* Compare row: the four branches, same backdrop */}
         <section className="mb-12">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-white/50">Compare the branches</h2>
+          <h2 className="mb-3 text-sm font-semibold text-white/60">Compare the branches</h2>
           <div className="grid grid-cols-2 gap-5 lg:grid-cols-4">
             {BRANCHES.map((b) => (
               <div key={b.key} className="flex flex-col gap-2">
@@ -331,7 +297,7 @@ export default function GlassLab() {
         {/* Live tuner */}
         <section className="grid gap-8 lg:grid-cols-[460px_1fr]">
           <div className="flex flex-col items-start gap-3">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-white/50">Live · {branch}</h2>
+            <h2 className="text-sm font-semibold text-white/60">Live · {branch}</h2>
             <GlassCard branch={branch} p={p} idSuffix={liveSuffix} w={LIVE_W} h={LIVE_H}>
               <div className="text-center">
                 <div className="text-lg font-semibold text-black/70 mix-blend-hard-light">Drag the sliders →</div>
@@ -351,26 +317,29 @@ export default function GlassLab() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 self-start rounded-2xl bg-black/25 p-5 backdrop-blur-sm">
-            <Slider label="Blur" value={p.blur} min={0} max={30} step={0.5} onChange={set("blur")} fmt={(v) => `${v}px`} />
-            <Slider label="Tint opacity" value={p.tint} min={0} max={1} step={0.01} onChange={set("tint")} fmt={(v) => v.toFixed(2)} />
-            <Slider label="Saturate" value={p.saturate} min={1} max={2.6} step={0.05} onChange={set("saturate")} fmt={(v) => `${v.toFixed(2)}×`} />
-            <Slider label="Radius" value={p.radius} min={0} max={80} step={1} onChange={set("radius")} fmt={(v) => `${v}px`} />
-            <Slider label="Border" value={p.border} min={0} max={1} step={0.01} onChange={set("border")} fmt={(v) => v.toFixed(2)} />
-            <Slider label="Shadow" value={p.shadow} min={0} max={1.5} step={0.05} onChange={set("shadow")} fmt={(v) => v.toFixed(2)} />
-            <Slider label="Specular" value={p.specular} min={0} max={1} step={0.01} onChange={set("specular")} fmt={(v) => v.toFixed(2)} />
+          <div
+            className="dialkit-root onto-dial grid grid-cols-2 gap-x-3 gap-y-1.5 self-start rounded-2xl bg-black/25 p-5 backdrop-blur-sm"
+            data-theme="dark"
+          >
+            <Slider label="Blur" value={p.blur} min={0} max={30} step={0.5} onChange={set("blur")} unit="px" />
+            <Slider label="Tint opacity" value={p.tint} min={0} max={1} step={0.01} onChange={set("tint")} />
+            <Slider label="Saturate" value={p.saturate} min={1} max={2.6} step={0.05} onChange={set("saturate")} unit="×" />
+            <Slider label="Radius" value={p.radius} min={0} max={80} step={1} onChange={set("radius")} unit="px" />
+            <Slider label="Border" value={p.border} min={0} max={1} step={0.01} onChange={set("border")} />
+            <Slider label="Shadow" value={p.shadow} min={0} max={1.5} step={0.05} onChange={set("shadow")} />
+            <Slider label="Specular" value={p.specular} min={0} max={1} step={0.01} onChange={set("specular")} />
             <div className="col-span-2 my-1 h-px bg-white/10" />
             {showDisp && (
-              <Slider label="Displace scale" value={p.scale} min={0} max={90} step={1} onChange={set("scale")} fmt={(v) => `${v}`} />
+              <Slider label="Displace scale" value={p.scale} min={0} max={90} step={1} onChange={set("scale")} />
             )}
             {branch === "turbulence" && (
-              <Slider label="Turb. frequency" value={p.freq} min={0.001} max={0.03} step={0.001} onChange={set("freq")} fmt={(v) => v.toFixed(3)} />
+              <Slider label="Turb. frequency" value={p.freq} min={0.001} max={0.03} step={0.001} onChange={set("freq")} />
             )}
             {(branch === "lens" || branch === "chromatic") && (
-              <Slider label="Rim bevel" value={p.bevel} min={4} max={80} step={1} onChange={set("bevel")} fmt={(v) => `${v}px`} />
+              <Slider label="Rim bevel" value={p.bevel} min={4} max={80} step={1} onChange={set("bevel")} unit="px" />
             )}
             {branch === "chromatic" && (
-              <Slider label="Chromatic" value={p.chroma} min={0} max={20} step={0.5} onChange={set("chroma")} fmt={(v) => `${v}px`} />
+              <Slider label="Chromatic" value={p.chroma} min={0} max={20} step={0.5} onChange={set("chroma")} unit="px" />
             )}
           </div>
         </section>

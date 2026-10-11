@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Urbanist } from "next/font/google";
+import { DialRoot } from "dialkit";
+import "dialkit/styles.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
@@ -22,7 +24,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${urbanist.variable} antialiased`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <DialRoot />
+      </body>
     </html>
   );
 }
