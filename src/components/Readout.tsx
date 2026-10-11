@@ -17,8 +17,6 @@ const KM_PER_MI = 1.609344;
 const METRICS = ["size", "width", "height"] as const;
 type Metric = (typeof METRICS)[number];
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 function fmtNum(km: number, isArea: boolean, unit: AreaUnit): string {
   const v = unit === "km" ? km : km / (isArea ? KM2_PER_MI2 : KM_PER_MI);
   return v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en-US");
@@ -30,11 +28,10 @@ interface ReadoutProps {
   targetColor: SpanColor;
 }
 
-/** The comparison sentence + raw numbers, without any surrounding chrome. Two
- *  size variants: `card` (desktop centered readout) and `bar` (the compact
- *  mobile bottom bar, tucked beside the kebab). Alignment comes from the
- *  wrapper; the `group`/hover affordances need a `group` ancestor (the card's
- *  Glass, or the bar's Glass). */
+/** The comparison as one sentence — ratio and both figures included — without
+ *  any surrounding chrome. Two size variants: `card` (desktop centered
+ *  readout) and `bar` (the compact mobile bottom bar, tucked beside the
+ *  kebab). Alignment comes from the wrapper. */
 export function ReadoutContent({
   data,
   referenceColor,
@@ -61,85 +58,63 @@ export function ReadoutContent({
     setMetric((m) => METRICS[(METRICS.indexOf(m) + 1) % METRICS.length]);
   const toggleUnit = () => setUnit((u) => (u === "km" ? "mi" : "km"));
 
-  // Affordances (soft grey pill) only show while the bar/card is hovered. The
-  // negative margin cancels the padding, so the word sits exactly where plain
-  // text would and the surrounding spaces stay ordinary word spaces.
-  const pill =
-    "pointer-events-auto -mx-1 cursor-pointer rounded-[4px] px-1 py-0.5 transition-colors group-hover:bg-foreground/[0.06] hover:!bg-foreground/[0.12] hover:!text-foreground";
-
-  // "The United States is … the size of the Special Capital Region of Jakarta."
-  const familiarThe = takesThe(data.familiarName);
-  const newThe = takesThe(data.newName);
-  const familiar = `${familiarThe ? "the " : ""}${data.familiarName}`;
-  const newPlace = `${newThe ? "the " : ""}${data.newName}`;
-  const aria = sameSize
-    ? `${capitalize(familiar)} is about the same ${metric} as ${newPlace}`
-    : `${capitalize(familiar)} is ${ratioLabel} the ${metric} of ${newPlace}`;
+  // The switchable words carry a dotted underline at rest, so they read as
+  // controls without hover (touch has none). The negative margin cancels the
+  // padding, so each word sits exactly where plain text would.
+  const word =
+    "pointer-events-auto -mx-0.5 cursor-pointer rounded-[4px] px-0.5 underline decoration-foreground/35 decoration-dotted decoration-[1.5px] underline-offset-[5px] outline-none transition-colors hover:bg-foreground/[0.08] hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40";
 
   const metricBtn = (
-    <button
-      type="button"
-      onClick={cycleMetric}
-      className={pill}
-      title="Switch metric"
-    >
+    <button type="button" onClick={cycleMetric} className={word} title="Switch metric">
       <MorphText text={metric} />
     </button>
   );
+  const unitBtn = (
+    <button type="button" onClick={toggleUnit} className={word} title="Switch units">
+      <MorphText text={unitLabel} />
+    </button>
+  );
 
-  const bar = variant === "bar";
-
+  // "The United States is 1,830× the size of Jakarta, 9,406,030 km² to 5,140 km²."
   return (
-    <>
-      <p
-        className={cn(
-          "text-pretty font-medium leading-snug tracking-tight text-foreground/75",
-          bar ? "text-sm sm:text-base" : "text-lg",
-        )}
-        aria-label={aria}
-      >
-        {familiarThe && "The "}
-        <MorphText
-          text={data.familiarName}
-          className="font-semibold transition-colors duration-300"
-          style={{ color: referenceColor.ink }}
-        />{" "}
-        is{" "}
-        {sameSize ? (
-          <>about the same {metricBtn} as</>
-        ) : (
-          <>
-            <MorphText
-              text={ratioLabel}
-              className="tabular font-semibold text-foreground"
-            />{" "}
-            the {metricBtn} of
-          </>
-        )}{" "}
-        {newThe && "the "}
-        <MorphText
-          text={data.newName}
-          className="font-semibold transition-colors duration-300"
-          style={{ color: targetColor.ink }}
-        />
-      </p>
-      <p
-        className={cn(
-          "tracking-wide text-muted-foreground",
-          bar ? "mt-0.5 text-[11px]" : "mt-1 text-xs",
-        )}
-      >
+    <p
+      className={cn(
+        "text-balance font-medium tracking-tight text-foreground/75",
+        variant === "bar"
+          ? "text-sm leading-normal sm:text-base"
+          : "text-lg leading-relaxed",
+      )}
+    >
+      {takesThe(data.familiarName) && "The "}
+      <MorphText
+        text={data.familiarName}
+        className="font-semibold transition-colors duration-300"
+        style={{ color: referenceColor.ink }}
+      />{" "}
+      is{" "}
+      {sameSize ? (
+        <>about the same {metricBtn} as</>
+      ) : (
+        <>
+          <MorphText text={ratioLabel} className="tabular font-semibold text-foreground" />{" "}
+          the {metricBtn} of
+        </>
+      )}{" "}
+      {takesThe(data.newName) && "the "}
+      <MorphText
+        text={data.newName}
+        className="font-semibold transition-colors duration-300"
+        style={{ color: targetColor.ink }}
+      />
+      {", "}
+      <span className="text-foreground/60">
         <MorphText text={fmtNum(pair.familiar, isArea, unit)} className="tabular" />{" "}
-        <button type="button" onClick={toggleUnit} className={pill} title="Switch units">
-          <MorphText text={unitLabel} />
-        </button>{" "}
-        <span className="text-muted-foreground/40">·</span>{" "}
+        {unitBtn} to{" "}
         <MorphText text={fmtNum(pair.new, isArea, unit)} className="tabular" />{" "}
-        <button type="button" onClick={toggleUnit} className={pill} title="Switch units">
-          <MorphText text={unitLabel} />
-        </button>
-      </p>
-    </>
+        {unitBtn}
+      </span>
+      .
+    </p>
   );
 }
 
@@ -152,7 +127,9 @@ export default function Readout({
 }: ReadoutProps) {
   return (
     <Glass
-      className="span-elastic group pointer-events-auto relative max-w-[min(90vw,30rem)] rounded-2xl px-5 py-4 text-center"
+      // `!`: .span-elastic's unlayered `max-width: 100%` would otherwise win.
+      // The 10rem keeps the card clear of the bottom-right map controls.
+      className="span-elastic group pointer-events-auto relative max-w-[min(calc(100vw-10rem),32rem)]! rounded-2xl px-5 py-4 text-center"
       refract={false}
     >
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-foreground/[0.03] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
