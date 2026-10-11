@@ -28,10 +28,10 @@ interface ReadoutProps {
   targetColor: SpanColor;
 }
 
-/** The comparison as one sentence — ratio and both figures included — without
- *  any surrounding chrome. Two size variants: `card` (desktop centered
- *  readout) and `bar` (the compact mobile bottom bar, tucked beside the
- *  kebab). Alignment comes from the wrapper. */
+/** The comparison — ratio and both figures — without any surrounding chrome.
+ *  Two layouts: `card` (desktop centered readout, one sentence) and `bar` (the
+ *  compact mobile bottom bar beside the kebab, claim over figures). Alignment
+ *  comes from the wrapper. */
 export function ReadoutContent({
   data,
   referenceColor,
@@ -61,8 +61,10 @@ export function ReadoutContent({
   // The switchable words carry a dotted underline at rest, so they read as
   // controls without hover (touch has none). The negative margin cancels the
   // padding, so each word sits exactly where plain text would.
-  const word =
-    "pointer-events-auto -mx-0.5 cursor-pointer rounded-[4px] px-0.5 underline decoration-foreground/35 decoration-dotted decoration-[1.5px] underline-offset-[5px] outline-none transition-colors hover:bg-foreground/[0.08] hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40";
+  const word = cn(
+    "pointer-events-auto -mx-0.5 cursor-pointer rounded-[4px] px-0.5 underline decoration-foreground/35 decoration-dotted decoration-[1.5px] outline-none transition-colors hover:bg-foreground/[0.08] hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40",
+    variant === "bar" ? "underline-offset-[4px]" : "underline-offset-[5px]",
+  );
 
   const metricBtn = (
     <button type="button" onClick={cycleMetric} className={word} title="Switch metric">
@@ -75,16 +77,8 @@ export function ReadoutContent({
     </button>
   );
 
-  // "The United States is 1,830× the size of Jakarta, 9,406,030 km² to 5,140 km²."
-  return (
-    <p
-      className={cn(
-        "text-balance font-medium tracking-tight text-foreground/75",
-        variant === "bar"
-          ? "text-sm leading-normal sm:text-base"
-          : "text-lg leading-relaxed",
-      )}
-    >
+  const claim = (
+    <>
       {takesThe(data.familiarName) && "The "}
       <MorphText
         text={data.familiarName}
@@ -106,14 +100,39 @@ export function ReadoutContent({
         className="font-semibold transition-colors duration-300"
         style={{ color: targetColor.ink }}
       />
+    </>
+  );
+  const figures = (
+    <>
+      <MorphText text={fmtNum(pair.familiar, isArea, unit)} className="tabular" />{" "}
+      {unitBtn} to{" "}
+      <MorphText text={fmtNum(pair.new, isArea, unit)} className="tabular" />{" "}
+      {unitBtn}
+    </>
+  );
+
+  // Phone width can't hold the sentence on one line, so the bar splits it in
+  // two tiers: the claim, then the figures as a smaller row. Inks run darker
+  // than the card's: on a phone the bar mostly sits over the space background,
+  // where the glass goes mid-grey (~0.35 luminance) and 75%/60% ink fall
+  // below 4.5:1.
+  if (variant === "bar") {
+    return (
+      <p className="text-pretty text-sm font-medium leading-snug tracking-tight text-foreground/90">
+        <span className="block">{claim}</span>
+        <span className="mt-1 block text-xs font-normal tracking-normal text-foreground/80">
+          {figures}
+        </span>
+      </p>
+    );
+  }
+
+  // "The United States is 1,830× the size of Jakarta, 9,406,030 km² to 5,140 km²."
+  return (
+    <p className="text-balance text-lg font-medium leading-relaxed tracking-tight text-foreground/75">
+      {claim}
       {", "}
-      <span className="text-foreground/60">
-        <MorphText text={fmtNum(pair.familiar, isArea, unit)} className="tabular" />{" "}
-        {unitBtn} to{" "}
-        <MorphText text={fmtNum(pair.new, isArea, unit)} className="tabular" />{" "}
-        {unitBtn}
-      </span>
-      .
+      <span className="text-foreground/60">{figures}</span>.
     </p>
   );
 }
@@ -127,9 +146,10 @@ export default function Readout({
 }: ReadoutProps) {
   return (
     <Glass
+      // One line by default: the card is as wide as the sentence and only
+      // wraps once it would reach the bottom-right map controls (the 10rem).
       // `!`: .span-elastic's unlayered `max-width: 100%` would otherwise win.
-      // The 10rem keeps the card clear of the bottom-right map controls.
-      className="span-elastic group pointer-events-auto relative max-w-[min(calc(100vw-10rem),32rem)]! rounded-2xl px-5 py-4 text-center"
+      className="span-elastic group pointer-events-auto relative max-w-[calc(100vw-10rem)]! rounded-2xl px-5 py-4 text-center"
       refract={false}
     >
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-foreground/[0.03] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
