@@ -310,6 +310,8 @@ body {
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    /* one pass, not an infinite 0.001ms loop (the starfield drift) */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
 }
