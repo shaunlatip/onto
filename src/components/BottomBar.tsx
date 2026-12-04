@@ -5,6 +5,8 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { Glass } from "@/components/Glass";
 import { ReadoutContent } from "@/components/Readout";
 import { useGlass } from "@/components/GlassConfig";
+import OriginalLocationsSwitch from "@/components/OriginalLocationsSwitch";
+import type { OriginalLocationsSetting } from "@/lib/types";
 import type { ReadoutColors } from "@/components/Readout";
 import type { Readout as ReadoutData } from "@/lib/geo";
 import { SENT_LABEL, useShareLink } from "@/lib/useShareLink";
@@ -27,6 +29,7 @@ const ICON = {
     "M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z",
   kebab:
     "M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm-12-52a12,12,0,1,0-12-12A12,12,0,0,0,128,76Zm0,104a12,12,0,1,0,12,12A12,12,0,0,0,128,180Z",
+  pin: "M128,64a40,40,0,1,0,40,40A40,40,0,0,0,128,64Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,128Zm0-112a88.1,88.1,0,0,0-88,88c0,31.4,14.51,64.68,42,96.25a254.19,254.19,0,0,0,41.45,38.3,8,8,0,0,0,9.18,0A254.19,254.19,0,0,0,174,200.25c27.45-31.57,42-64.85,42-96.25A88.1,88.1,0,0,0,128,16Zm0,206c-16.53-13-72-60.75-72-118a72,72,0,0,1,144,0C200,161.23,144.53,209,128,222Z",
   // sliders-horizontal — the "Onto" customization entry
   share:
     "M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z",
@@ -57,6 +60,7 @@ interface BottomBarProps {
   /** Makes a link to the comparison; null (no share row) until both places
    *  are set. */
   shareUrl: (() => string) | null;
+  originalLocations: OriginalLocationsSetting;
 }
 
 /** Mobile-only. One glass pill at the bottom-center that fuses the comparison
@@ -74,6 +78,7 @@ export default function BottomBar({
   readout,
   readoutColors,
   shareUrl,
+  originalLocations,
 }: BottomBarProps) {
   const { setOpen } = useGlass();
   const { share, sent, done } = useShareLink(shareUrl);
@@ -176,6 +181,17 @@ export default function BottomBar({
               {isGlobe ? "Flat map" : "Globe"}
             </button>
             )}
+            <OriginalLocationsSwitch
+              setting={{
+                ...originalLocations,
+                onToggle: () => {
+                  originalLocations.onToggle();
+                  setMenuOpen(false);
+                },
+              }}
+              icon={<Icon d={ICON.pin} size={17} />}
+              className={row}
+            />
             <button type="button" onClick={() => zoomBy(1)} className={row}>
               <Icon d={ICON.zoomIn} size={17} />
               Zoom in

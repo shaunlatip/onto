@@ -36,7 +36,7 @@ import {
 } from "@/lib/geo";
 import { prefetchTilesForBounds } from "@/lib/tilePrefetch";
 import type { ReadoutColors } from "@/components/Readout";
-import type { Place, Pose } from "@/lib/types";
+import type { OriginalLocationsSetting, Place, Pose } from "@/lib/types";
 
 interface SpanMapProps {
   /** Active basemap: a CARTO style.json URL (swapped live from the Onto
@@ -86,6 +86,9 @@ interface SpanMapProps {
   colors: ReadoutColors;
   /** Makes a link to the comparison on screen; null until both sides are set. */
   shareUrl: (() => string) | null;
+  /** X is shown where it really is: it can't be grabbed, focused or turned. */
+  pinned: boolean;
+  originalLocations: OriginalLocationsSetting;
 }
 
 const isFill: ExpressionSpecification = ["==", ["get", "role"], "fill"];
@@ -176,6 +179,8 @@ export default function SpanMap({
   readout,
   colors,
   shareUrl,
+  pinned,
+  originalLocations,
 }: SpanMapProps) {
   const mapRef = useRef<MapRef>(null);
   const dragging = useRef(false);
@@ -225,8 +230,9 @@ export default function SpanMap({
   // Escape, or picking another place lets go. Stored as the part's id, so a
   // part that's gone is unfocused without an effect.
   const [focusedId, setFocusedId] = useState<string | null>(null);
+  // A pinned X (shown in place) has nothing to turn.
   const focusedIndex =
-    referencePlace && referenceData && focusedId
+    referencePlace && referenceData && focusedId && !pinned
       ? referencePlace.parts.findIndex((p) => p.id === focusedId)
       : -1;
   const focused = focusedIndex >= 0 ? focusedId : null;
@@ -640,7 +646,8 @@ export default function SpanMap({
       // Hold more tiles so revisits / swaps between two places don't re-download.
       maxTileCacheSize={512}
       attributionControl={false}
-      interactiveLayerIds={referenceData ? [REFERENCE_FILL] : []}
+      // Pinned in place, X can't be grabbed (no grab cursor, no drag).
+      interactiveLayerIds={referenceData && !pinned ? [REFERENCE_FILL] : []}
       onLoad={onMapLoad}
       onDragStart={onDragStart}
       onMoveStart={onMoveStart}
@@ -796,6 +803,7 @@ export default function SpanMap({
       projection={projection}
       onToggleProjection={onToggleProjection}
       shareUrl={shareUrl}
+      originalLocations={originalLocations}
     />
     {/* Mobile: readout + all actions fused into one bottom-bar kebab. */}
     <BottomBar
@@ -809,6 +817,7 @@ export default function SpanMap({
       readout={readout}
       readoutColors={colors}
       shareUrl={shareUrl}
+      originalLocations={originalLocations}
     />
     </>
   );

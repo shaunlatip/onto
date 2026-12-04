@@ -17,6 +17,8 @@ interface PlaceComposerProps {
   onRefine: (id: string, geometry: PlaceGeometry) => void;
   /** Compact pill (both chosen) vs larger getting-started state. */
   compact: boolean;
+  /** "on": X laid over Y. "with": both shown where they really are. */
+  joiner: "on" | "with";
 }
 
 /** Phosphor arrows-left-right — the swap affordance (hover on desktop, always
@@ -44,6 +46,7 @@ export default function PlaceComposer({
   onSwap,
   onRefine,
   compact,
+  joiner,
 }: PlaceComposerProps) {
   const canSwap = !!reference && !!target;
   // Mobile shortens the familiar-place prompt so the cold sentence stays on one
@@ -52,7 +55,7 @@ export default function PlaceComposer({
   const chars =
     (reference?.shortLabel.length ?? 0) + (target?.shortLabel.length ?? 0);
 
-  // All the non-place words ("See", "the", "on") share the one ink set here;
+  // All the non-place words ("See", "the", "on"/"with") share the one ink set here;
   // the places carry their own session colors.
   return (
     <div
@@ -76,7 +79,7 @@ export default function PlaceComposer({
         autoFocus={!compact}
       />{" "}
       {canSwap ? (
-        // "on" stays a plain word between ordinary spaces, so its gaps match
+        // The joining word stays plain between ordinary spaces, so its gaps match
         // every other word gap; the icon overlays it without taking width, and
         // the ::before pad gives the small word a comfortable hit area.
         <button
@@ -86,17 +89,17 @@ export default function PlaceComposer({
           title="Swap"
           className="group/swap relative cursor-pointer outline-none transition-[color,transform] duration-150 before:absolute before:-inset-x-1.5 before:-inset-y-1 hover:text-foreground focus-visible:text-foreground active:scale-90"
         >
-          {/* Hover reveals the swap icon in place of "on". Touch has no hover,
-              so there the icon shows whenever a swap is possible. */}
+          {/* Hover reveals the swap icon in place of the word. Touch has no
+              hover, so there the icon shows whenever a swap is possible. */}
           <span className="transition-opacity duration-200 group-hover:opacity-0 group-focus-visible/swap:opacity-0 [@media(hover:none)]:opacity-0">
-            on
+            {joiner}
           </span>
           <span className="absolute inset-0 flex translate-y-[0.08em] items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible/swap:opacity-100 [@media(hover:none)]:opacity-100">
             <SwapIcon />
           </span>
         </button>
       ) : (
-        "on"
+        joiner
       )}{" "}
       <PlaceSlot
         parts={target?.parts ?? []}

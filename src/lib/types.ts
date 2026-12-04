@@ -53,6 +53,16 @@ export interface PlacePart {
   diag?: number;
 }
 
+/** The "Original locations" setting: both places shown where they really are
+ *  instead of X laid over Y. */
+export interface OriginalLocationsSetting {
+  on: boolean;
+  /** False while the two places sit on different maps (a fictional place
+   *  beside a real one), where the setting can't apply. */
+  available: boolean;
+  onToggle: () => void;
+}
+
 /** Most places a single slot can combine ("Miami-Dade County, Monroe County…"). */
 export const MAX_PARTS = 5;
 

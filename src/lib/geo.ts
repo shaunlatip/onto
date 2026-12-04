@@ -580,20 +580,26 @@ export function featureBounds(feature: Feature): Bounds {
   return bbox(feature) as Bounds;
 }
 
+/** The smallest box holding both. */
+export function mergeBounds(a: Bounds, b: Bounds): Bounds {
+  return [
+    Math.min(a[0], b[0]),
+    Math.min(a[1], b[1]),
+    Math.max(a[2], b[2]),
+    Math.max(a[3], b[3]),
+  ];
+}
+
 /** Bounding box covering both Y (static) and X (placed at `target`). */
 export function unionBounds(
   target: Place,
   reference: Place,
   at: [number, number],
 ): Bounds {
-  const yb = bbox(target.feature) as Bounds;
-  const xb = bbox(placeOverlay(reference, at)) as Bounds;
-  return [
-    Math.min(yb[0], xb[0]),
-    Math.min(yb[1], xb[1]),
-    Math.max(yb[2], xb[2]),
-    Math.max(yb[3], xb[3]),
-  ];
+  return mergeBounds(
+    bbox(target.feature) as Bounds,
+    bbox(placeOverlay(reference, at)) as Bounds,
+  );
 }
 
 const areaFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
