@@ -1,0 +1,39 @@
+{
+  "scale": {
+    "basis": "Creation Engine units converted at 70 units per metre (1 unit = 1.428 cm; a 4,096-unit exterior cell = 58.5 m). Settlement positions are UESP gamemap marker coordinates in game units. The province outline and hold borders come from UESP's SVG redraw of the official paper map, fitted to game units with an affine transform on 16 settlements (RMS error 47 m, worst 105 m); lakes are thresholded from UESP's top-down render.",
+    "confidence": "medium"
+  },
+  "checks": [
+    {
+      "claim": "Skyrim's map is often quoted as about 37.1 km² (14.3 mi²), computed from the count of exterior cells at ~57.6 m each",
+      "source": "https://forums.nexusmods.com/topic/669051-distances-in-skyrim",
+      "measured": "land inside Skyrim's map border = 15.36 km² (5.93 mi², validate.mjs), extent 5.60 x 4.09 km. The quoted figure equals the whole Tamriel worldspace grid: UESP's tile set is 120 x 95 cells, x 58.5 m = 39.0 km², which includes the Sea of Ghosts and the out-of-bounds mountains around the province."
+    },
+    {
+      "claim": "Twinfinite gives 38.31 km² (14.79 mi²) from the map's grid dimensions checked in the Creation Kit",
+      "source": "https://twinfinite.net/ps4/this-console-generations-8-largest-open-world-maps/",
+      "measured": "38.31 km² is about 11,190 cells of 58.5 m (e.g. 119 x 94), the same full-grid count; the province inside the border is 15.36 km², about 40% of the grid."
+    },
+    {
+      "claim": "Creation Kit: 1 unit = 1.428 cm, so a 4,096-unit cell is 58.5 m",
+      "source": "https://ck.uesp.net/wiki/Unit",
+      "measured": "Markarth (-174,024) to Riften (173,415) in UESP marker coordinates = 347,439 units = 4.96 km; the nine hold capitals span 4.96 x 2.90 km"
+    }
+  ],
+  "sources": [
+    {
+      "label": "UESP Skyrim gamemap: world bounds, marker coordinates, top-down render tiles",
+      "href": "https://gamemap.uesp.net/sr/",
+      "license": "UESP content CC BY-SA 2.5"
+    },
+    {
+      "label": "SR-map-Skyrim DE.svg by Bart (UESP), vector redraw of the game's paper map: outline and hold borders",
+      "href": "https://en.uesp.net/wiki/File:SR-map-Skyrim_DE.svg",
+      "license": "CC BY-SA 2.5"
+    },
+    {
+      "label": "Creation Kit wiki: Unit (1 unit = 1.428 cm)",
+      "href": "https://ck.uesp.net/wiki/Unit"
+    }
+  ]
+}

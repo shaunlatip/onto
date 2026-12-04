@@ -8,44 +8,61 @@ import Map, {
   type MapLayerTouchEvent,
   type MapRef,
 } from "react-map-gl/maplibre";
-import type { GeoJSONSource } from "maplibre-gl";
-import type { Feature } from "geojson";
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  StyleSpecification,
+  SymbolLayerSpecification,
+} from "maplibre-gl";
+import type { FeatureCollection } from "geojson";
 import {
   ACCENTS,
   FIT_PADDING,
-  FIT_MAX_ZOOM,
   HOME_CENTER,
   HOME_ZOOM_TOLERANCE,
   homeZoom,
 } from "@/lib/map";
 import BottomBar from "@/components/BottomBar";
 import MapControls from "@/components/MapControls";
+import RotateHandle from "@/components/RotateHandle";
+import { skiPlaced } from "@/lib/ski";
 import {
   clampBounds,
+  canRotate,
   clampPlacement,
-  placeOverlay,
+  placeFeatures,
   type Bounds,
   type Readout,
 } from "@/lib/geo";
 import { prefetchTilesForBounds } from "@/lib/tilePrefetch";
-import type { SpanColor } from "@/lib/colors";
-import type { Place } from "@/lib/types";
+import type { ReadoutColors } from "@/components/Readout";
+import type { Place, Pose } from "@/lib/types";
 
 interface SpanMapProps {
-  /** Active basemap style.json URL — swapped live from the Onto menu. */
-  mapStyleUrl: string;
-  /** Y — the new place, drawn static at its real location. */
-  targetFeature: Feature | null;
-  targetColor: SpanColor;
+  /** Active basemap: a CARTO style.json URL (swapped live from the Onto
+   *  menu), or a fictional world's own style object. */
+  mapStyle: string | StyleSpecification;
+  /** A fictional world is on screen: flat only, no globe toggle. */
+  fictional: boolean;
+  /** Cap on how far a fit zooms in (game maps need to go deeper). */
+  fitMaxZoom: number;
+  /** Y — the new place, drawn static at its real location, each part in its
+   *  own color (see placeFeatures). */
+  targetData: FeatureCollection | null;
   /** X — the familiar place, displayed overlay at true size. */
-  referenceFeature: Feature | null;
-  referenceColor: SpanColor;
+  referenceData: FeatureCollection | null;
+  /** Ski resorts' runs and lifts: Y's at home, X's carried with X. */
+  skiTarget: FeatureCollection | null;
+  skiReference: FeatureCollection | null;
   /** Needed to recompute the overlay imperatively during drag. */
   referencePlace: Place | null;
-  /** Current centroid of X — used so a grab doesn't snap the shape to the cursor. */
-  placement: [number, number] | null;
-  /** Commit a new placement (centroid lng/lat) on drag release. */
-  onDrag: (target: [number, number]) => void;
+  /** Each part of X's pose, in part order: where its centroid sits (so a
+   *  grab doesn't snap it to the cursor) and its turn. */
+  poses: Pose[] | null;
+  /** Commit one part's new pose (on drag release, knob release or key). */
+  onPose: (partId: string, pose: Pose) => void;
+  /** Remove a part of X (Backspace or Delete while it's focused). */
+  onRemovePart: (partId: string) => void;
   /** Bounds to frame; only re-applied when `fitKey` changes (not during drag). */
   fitBounds: Bounds | null;
   fitKey: string;
@@ -65,7 +82,62 @@ interface SpanMapProps {
   onViewMovedChange: (moved: boolean) => void;
   /** Comparison numbers; rendered fused with the kebab in the bottom bar. */
   readout: Readout | null;
+  /** Each side's part colors, in part order (map, drag and readout names). */
+  colors: ReadoutColors;
 }
+
+const isFill: ExpressionSpecification = ["==", ["get", "role"], "fill"];
+const lineOf = (open: boolean): ExpressionSpecification => [
+  "all",
+  ["==", ["get", "role"], "line"],
+  ["==", ["get", "open"], open],
+];
+/** Where a fictional map just stops, its outline is a map edge, not a coast. */
+const OPEN_DASH = [1.5, 2];
+
+/** X's outline width: the focused (or held) part a little heavier. */
+function setReferenceLineWidth(
+  map: ReturnType<MapRef["getMap"]>,
+  heavier: string | null,
+  extra = 0.75,
+) {
+  const base = ACCENTS.reference.lineWidth;
+  const width: number | ExpressionSpecification = heavier
+    ? ["case", ["==", ["get", "part"], heavier], base + extra, base]
+    : base;
+  for (const id of ["reference-line", "reference-line-open"])
+    if (map.getLayer(id)) map.setPaintProperty(id, "line-width", width);
+}
+
+const SKI_TARGET = "ski-target";
+const SKI_REFERENCE = "ski-reference";
+/** Thin at resort-overview zoom, a real trail width up close. */
+const RUN_WIDTH: ExpressionSpecification = [
+  "interpolate", ["exponential", 1.6], ["zoom"], 9, 0.5, 12, 1.2, 15, 2.6, 17, 4,
+];
+const LIFT_WIDTH: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.6, 13, 1.1, 16, 1.8,
+];
+/** Run and lift names: the basemap's own Montserrat (CARTO glyphs, which
+ *  the fictional worlds' styles load too). */
+const SKI_FONT = {
+  run: ["Montserrat Medium", "Open Sans Regular", "Noto Sans Regular"],
+  lift: ["Montserrat Regular Italic", "Open Sans Italic", "Noto Sans Regular"],
+};
+const SKI_LABEL: SymbolLayerSpecification["layout"] = {
+  "symbol-placement": "line",
+  "text-field": ["get", "n"],
+  "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10.5, 16, 12.5],
+  "text-max-angle": 35,
+  // beside the line, not on it, so the line doesn't show between words
+  "text-offset": [0, -0.85],
+  "text-padding": 4,
+  "symbol-spacing": 320,
+};
+const SKI_LABEL_PAINT: SymbolLayerSpecification["paint"] = {
+  "text-halo-color": "rgba(255,255,255,0.92)",
+  "text-halo-width": 1.4,
+};
 
 const REFERENCE_SOURCE = "reference";
 const REFERENCE_FILL = "reference-fill";
@@ -79,14 +151,17 @@ const DRIFT_RAMP_S = 1.2;
 const WHEEL_QUIET_MS = 300;
 
 export default function SpanMap({
-  mapStyleUrl,
-  targetFeature,
-  targetColor,
-  referenceFeature,
-  referenceColor,
+  mapStyle,
+  fictional,
+  fitMaxZoom,
+  targetData,
+  referenceData,
+  skiTarget,
+  skiReference,
   referencePlace,
-  placement,
-  onDrag,
+  poses,
+  onPose,
+  onRemovePart,
   fitBounds,
   fitKey,
   projection,
@@ -97,6 +172,7 @@ export default function SpanMap({
   resetLabel,
   onViewMovedChange,
   readout,
+  colors,
 }: SpanMapProps) {
   const mapRef = useRef<MapRef>(null);
   const dragging = useRef(false);
@@ -114,19 +190,115 @@ export default function SpanMap({
   const quietUntil = useRef(0);
   const viewMoved = useRef(false);
   const onViewMovedChangeRef = useRef(onViewMovedChange);
-  const latestTarget = useRef<[number, number] | null>(null);
-  // Offset (in lng/lat) between X's centroid and the grab point, so the shape
-  // moves *with* the cursor instead of snapping its center under it.
+  // The part being dragged or turned and its pose this frame, until the
+  // release commits it. Null otherwise: the committed poses are the truth.
+  const live = useRef<{ index: number; pose: Pose } | null>(null);
+  // Offset (in lng/lat) between the held part's centroid and the grab point,
+  // so it moves *with* the cursor instead of snapping its center under it.
   const grabOffset = useRef<[number, number]>([0, 0]);
-  const onDragRef = useRef(onDrag);
+  const onPoseRef = useRef(onPose);
+  const onRemovePartRef = useRef(onRemovePart);
   const referencePlaceRef = useRef(referencePlace);
-  const placementRef = useRef(placement);
+  const colorsRef = useRef(colors.reference);
+  const posesRef = useRef(poses);
   useEffect(() => {
-    onDragRef.current = onDrag;
+    onPoseRef.current = onPose;
+    onRemovePartRef.current = onRemovePart;
     referencePlaceRef.current = referencePlace;
-    placementRef.current = placement;
+    colorsRef.current = colors.reference;
+    posesRef.current = poses;
     onViewMovedChangeRef.current = onViewMovedChange;
   });
+  /** Every part's pose right now, the held one's live pose included. */
+  const currentPoses = useCallback((): Pose[] | null => {
+    const all = posesRef.current;
+    const l = live.current;
+    if (!all || !l) return all;
+    return all.map((p, i) => (i === l.index ? l.pose : p));
+  }, []);
+
+  // Click a part of X (without dragging it) to focus it: a knob appears to
+  // turn it, and Backspace or Delete removes it. Clicking anywhere else,
+  // Escape, or picking another place lets go. Stored as the part's id, so a
+  // part that's gone is unfocused without an effect.
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focusedIndex =
+    referencePlace && referenceData && focusedId
+      ? referencePlace.parts.findIndex((p) => p.id === focusedId)
+      : -1;
+  const focused = focusedIndex >= 0 ? focusedId : null;
+  const canTurn =
+    !!referencePlace && focusedIndex >= 0 && canRotate(referencePlace.partFrames[focusedIndex]);
+  const focusedRef = useRef<string | null>(null);
+  useEffect(() => {
+    focusedRef.current = focused;
+  });
+  useEffect(() => {
+    if (!focused) return;
+    const map = mapRef.current?.getMap();
+    if (map?.getLayer(REFERENCE_FILL)) setReferenceLineWidth(map, focused);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setFocusedId(null);
+        return;
+      }
+      if (e.key !== "Backspace" && e.key !== "Delete") return;
+      // Typing in a field deletes text, not the place.
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      setFocusedId(null);
+      onRemovePartRef.current(focused);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      // On unmount the map may already be removed (no style left to ask).
+      if (map?.style && map.getLayer(REFERENCE_FILL)) setReferenceLineWidth(map, null);
+    };
+  }, [focused]);
+
+  // The knob reads where the focused part is right now (drag included).
+  const knobPose = useCallback((): Pose | null => {
+    const i = referencePlaceRef.current?.parts.findIndex((p) => p.id === focused) ?? -1;
+    return i >= 0 ? (currentPoses()?.[i] ?? null) : null;
+  }, [focused, currentPoses]);
+  /** Redraw X (and its resorts' runs and lifts) for one drag or turn frame,
+   *  straight to the sources: no React render per frame. */
+  const paintReference = useCallback(
+    (map: ReturnType<MapRef["getMap"]>, place: Place, lifted?: number) => {
+      const all = currentPoses();
+      if (!all) return;
+      const lift = lifted === undefined ? undefined : { index: lifted, scale: GRAB_SCALE };
+      const data = placeFeatures(place, colorsRef.current, all, lift);
+      (map.getSource(REFERENCE_SOURCE) as GeoJSONSource | undefined)?.setData(data);
+      const ski = skiPlaced(place, all, lift);
+      if (ski) (map.getSource(SKI_REFERENCE) as GeoJSONSource | undefined)?.setData(ski);
+    },
+    [currentPoses],
+  );
+  const turnLive = useCallback(
+    (deg: number) => {
+      const place = referencePlaceRef.current;
+      const map = mapRef.current?.getMap();
+      const i = place?.parts.findIndex((p) => p.id === focused) ?? -1;
+      const base = i >= 0 ? currentPoses()?.[i] : undefined;
+      if (!place || !map || !base) return;
+      live.current = { index: i, pose: { ...base, rotation: deg } };
+      paintReference(map, place);
+    },
+    [focused, currentPoses, paintReference],
+  );
+  const commitTurn = useCallback(
+    (deg: number) => {
+      const place = referencePlaceRef.current;
+      const i = place?.parts.findIndex((p) => p.id === focused) ?? -1;
+      const base = i >= 0 ? currentPoses()?.[i] : undefined;
+      live.current = null;
+      if (place && base && focused) onPoseRef.current(focused, { ...base, rotation: deg });
+    },
+    [focused, currentPoses],
+  );
 
   const [loaded, setLoaded] = useState(false);
   const [initialViewState] = useState(() => ({
@@ -170,52 +342,43 @@ export default function SpanMap({
     (
       e: MapLayerMouseEvent | MapLayerTouchEvent,
       lngLat: [number, number],
-      hit: boolean,
+      partId: string | undefined,
     ) => {
       const place = referencePlaceRef.current;
-      if (!place || !hit) return;
+      const index = partId ? (place?.parts.findIndex((p) => p.id === partId) ?? -1) : -1;
+      const pose = index >= 0 ? posesRef.current?.[index] : undefined;
+      if (!place || !pose) return;
       dragging.current = true;
-      const cur = placementRef.current ?? place.center;
-      grabOffset.current = [cur[0] - lngLat[0], cur[1] - lngLat[1]];
-      latestTarget.current = cur;
+      grabOffset.current = [pose.at[0] - lngLat[0], pose.at[1] - lngLat[1]];
+      live.current = { index, pose };
       const map = e.target;
       map.dragPan.disable();
       map.getCanvas().style.cursor = "grabbing";
-      // press feedback: redraw in place, a hair larger
-      const lifted = placeOverlay(place, cur, GRAB_SCALE);
-      (
-        map.getSource(REFERENCE_SOURCE) as GeoJSONSource | undefined
-      )?.setData(lifted);
+      // press feedback: redraw in place, the held part a hair larger
+      paintReference(map, place, index);
       if (map.getLayer(REFERENCE_FILL)) {
         map.setPaintProperty(REFERENCE_FILL, "fill-opacity", 0.44);
-        map.setPaintProperty(
-          "reference-line",
-          "line-width",
-          ACCENTS.reference.lineWidth + 0.75,
-        );
+        setReferenceLineWidth(map, partId ?? null);
       }
     },
-    [],
+    [paintReference],
   );
 
   const moveDrag = useCallback(
     (e: MapLayerMouseEvent | MapLayerTouchEvent, lngLat: [number, number]) => {
       const place = referencePlaceRef.current;
-      if (!dragging.current || !place) return;
+      const l = live.current;
+      if (!dragging.current || !place || !l) return;
       // Commit the clamped spot, so a drag past the map edge doesn't leave the
       // next grab's offset measured from somewhere the shape never went.
-      const target = clampPlacement(place, [
+      const at = clampPlacement(place.partFrames[l.index], [
         lngLat[0] + grabOffset.current[0],
         lngLat[1] + grabOffset.current[1],
       ]);
-      latestTarget.current = target;
-      const displayed = placeOverlay(place, target, GRAB_SCALE);
-      const src = e.target.getSource(REFERENCE_SOURCE) as
-        | GeoJSONSource
-        | undefined;
-      src?.setData(displayed);
+      live.current = { index: l.index, pose: { ...l.pose, at } };
+      paintReference(e.target, place, l.index);
     },
-    [],
+    [paintReference],
   );
 
   // End drag from anywhere (release outside the canvas still counts).
@@ -233,14 +396,14 @@ export default function SpanMap({
             "fill-opacity",
             ACCENTS.reference.fillOpacity,
           );
-          map.setPaintProperty(
-            "reference-line",
-            "line-width",
-            ACCENTS.reference.lineWidth,
-          );
+          setReferenceLineWidth(map, focusedRef.current);
         }
       }
-      if (latestTarget.current) onDragRef.current(latestTarget.current);
+      const l = live.current;
+      const id = l ? referencePlaceRef.current?.parts[l.index]?.id : undefined;
+      if (l && id) onPoseRef.current(id, l.pose);
+      // From here the committed poses are the truth again.
+      live.current = null;
     };
     window.addEventListener("mouseup", end);
     window.addEventListener("touchend", end);
@@ -258,13 +421,13 @@ export default function SpanMap({
     const b = clampBounds(fitBounds);
     // Warm the destination's tiles up front so the basemap is already there when
     // the fly lands, instead of popping in a beat after the camera settles.
-    prefetchTilesForBounds(map, b, FIT_PADDING, FIT_MAX_ZOOM);
+    if (!fictional) prefetchTilesForBounds(map, b, FIT_PADDING, fitMaxZoom);
     map.fitBounds(
       [
         [b[0], b[1]],
         [b[2], b[3]],
       ],
-      { padding: FIT_PADDING, duration: 900, maxZoom: FIT_MAX_ZOOM },
+      { padding: FIT_PADDING, duration: 900, maxZoom: fitMaxZoom },
     );
     // fitBounds value intentionally excluded: re-fit on selection, not on drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -423,20 +586,20 @@ export default function SpanMap({
     }
   };
 
+  /** The part of X under the pointer (the topmost, where parts overlap). */
+  const partAt = (e: MapLayerMouseEvent | MapLayerTouchEvent): string | undefined => {
+    const f = e.features?.find((x) => x.layer.id === REFERENCE_FILL);
+    return typeof f?.properties?.part === "string" ? f.properties.part : undefined;
+  };
   const onMouseDown = (e: MapLayerMouseEvent) =>
-    beginDrag(
-      e,
-      [e.lngLat.lng, e.lngLat.lat],
-      !!e.features?.some((f) => f.layer.id === REFERENCE_FILL),
-    );
+    beginDrag(e, [e.lngLat.lng, e.lngLat.lat], partAt(e));
   const onMouseMove = (e: MapLayerMouseEvent) =>
     moveDrag(e, [e.lngLat.lng, e.lngLat.lat]);
+  // A click (press and release without moving) on a part of X focuses it;
+  // anywhere else lets go. Fires for taps too.
+  const onClick = (e: MapLayerMouseEvent) => setFocusedId(partAt(e) ?? null);
   const onTouchStart = (e: MapLayerTouchEvent) =>
-    beginDrag(
-      e,
-      [e.lngLat.lng, e.lngLat.lat],
-      !!e.features?.some((f) => f.layer.id === REFERENCE_FILL),
-    );
+    beginDrag(e, [e.lngLat.lng, e.lngLat.lat], partAt(e));
   const onTouchMove = (e: MapLayerTouchEvent) =>
     moveDrag(e, [e.lngLat.lng, e.lngLat.lat]);
 
@@ -465,7 +628,7 @@ export default function SpanMap({
     <>
     <Map
       ref={mapRef}
-      mapStyle={mapStyleUrl}
+      mapStyle={mapStyle}
       initialViewState={initialViewState}
       projection={projection}
       // Tiles render the instant they arrive rather than cross-fading in over
@@ -474,13 +637,14 @@ export default function SpanMap({
       // Hold more tiles so revisits / swaps between two places don't re-download.
       maxTileCacheSize={512}
       attributionControl={false}
-      interactiveLayerIds={referenceFeature ? [REFERENCE_FILL] : []}
+      interactiveLayerIds={referenceData ? [REFERENCE_FILL] : []}
       onLoad={onMapLoad}
       onDragStart={onDragStart}
       onMoveStart={onMoveStart}
       onMoveEnd={syncViewMoved}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
+      onClick={onClick}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onMouseEnter={onMouseEnter}
@@ -493,70 +657,153 @@ export default function SpanMap({
     >
       {/* Attribution lives at the bottom of the Onto menu instead of on the map
           — see AttributionLine in GlassControls / SettingsSheet. */}
-      {targetFeature && (
-        <Source id="target" type="geojson" data={targetFeature}>
+      {targetData && (
+        <Source id="target" type="geojson" data={targetData}>
           <Layer
             id="target-fill"
             type="fill"
+            filter={isFill}
             paint={{
-              "fill-color": targetColor.fill,
+              "fill-color": ["get", "fill"],
               "fill-opacity": ACCENTS.target.fillOpacity,
             }}
           />
-          <Layer
-            id="target-line"
-            type="line"
-            layout={{ "line-join": "round", "line-cap": "round" }}
-            paint={{
-              "line-color": targetColor.line,
-              "line-width": ACCENTS.target.lineWidth,
-              "line-opacity": ACCENTS.target.lineOpacity,
-            }}
-          />
+          {[false, true].map((open) => (
+            <Layer
+              key={String(open)}
+              id={open ? "target-line-open" : "target-line"}
+              type="line"
+              filter={lineOf(open)}
+              layout={{ "line-join": "round", "line-cap": open ? "butt" : "round" }}
+              paint={{
+                "line-color": ["get", "line"],
+                "line-width": ACCENTS.target.lineWidth,
+                "line-opacity": ACCENTS.target.lineOpacity,
+                ...(open ? { "line-dasharray": OPEN_DASH } : {}),
+              }}
+            />
+          ))}
         </Source>
       )}
 
-      {referenceFeature && (
-        <Source id="reference" type="geojson" data={referenceFeature}>
+      {referenceData && (
+        <Source id="reference" type="geojson" data={referenceData}>
           <Layer
             id={REFERENCE_FILL}
             type="fill"
+            filter={isFill}
             paint={{
-              "fill-color": referenceColor.fill,
+              "fill-color": ["get", "fill"],
               "fill-opacity": ACCENTS.reference.fillOpacity,
               "fill-opacity-transition": { duration: 130, delay: 0 },
             }}
           />
-          <Layer
-            id="reference-line"
-            type="line"
-            layout={{ "line-join": "round", "line-cap": "round" }}
-            paint={{
-              "line-color": referenceColor.line,
-              "line-width": ACCENTS.reference.lineWidth,
-              "line-opacity": ACCENTS.reference.lineOpacity,
-            }}
-          />
+          {[false, true].map((open) => (
+            <Layer
+              key={String(open)}
+              id={open ? "reference-line-open" : "reference-line"}
+              type="line"
+              filter={lineOf(open)}
+              layout={{ "line-join": "round", "line-cap": open ? "butt" : "round" }}
+              paint={{
+                "line-color": ["get", "line"],
+                "line-width": ACCENTS.reference.lineWidth,
+                "line-opacity": ACCENTS.reference.lineOpacity,
+                ...(open ? { "line-dasharray": OPEN_DASH } : {}),
+              }}
+            />
+          ))}
         </Source>
       )}
+
+      {/* Ski resorts: runs in their grade's color, lifts in ink, over both
+          outlines. X's are redrawn with it per drag frame (paintReference). */}
+      {(
+        [
+          [SKI_TARGET, skiTarget],
+          [SKI_REFERENCE, skiReference],
+        ] as const
+      ).map(
+        ([id, data]) =>
+          data && (
+            <Source key={id} id={id} type="geojson" data={data}>
+              <Layer
+                id={`${id}-runs`}
+                type="line"
+                filter={["==", ["get", "kind"], "run"]}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={{
+                  "line-color": ["get", "c"],
+                  "line-width": RUN_WIDTH,
+                  "line-opacity": 0.9,
+                }}
+              />
+              <Layer
+                id={`${id}-lifts`}
+                type="line"
+                filter={["==", ["get", "kind"], "lift"]}
+                layout={{ "line-cap": "butt" }}
+                paint={{
+                  "line-color": ["get", "c"],
+                  "line-width": LIFT_WIDTH,
+                  "line-opacity": 0.85,
+                  "line-dasharray": [6, 1.5],
+                }}
+              />
+              {/* Names along the lines, once the resort is big enough to
+                  read: runs in their grade's color, lifts in italic ink.
+                  Lifts sit above runs, so a lift wins a crowded spot. */}
+              <Layer
+                id={`${id}-run-names`}
+                type="symbol"
+                minzoom={13}
+                filter={["all", ["==", ["get", "kind"], "run"], ["has", "n"]]}
+                layout={{ ...SKI_LABEL, "text-font": SKI_FONT.run }}
+                paint={{ "text-color": ["get", "c"], ...SKI_LABEL_PAINT }}
+              />
+              <Layer
+                id={`${id}-lift-names`}
+                type="symbol"
+                minzoom={12.5}
+                filter={["all", ["==", ["get", "kind"], "lift"], ["has", "n"]]}
+                layout={{ ...SKI_LABEL, "text-font": SKI_FONT.lift }}
+                paint={{ "text-color": ["get", "c"], ...SKI_LABEL_PAINT }}
+              />
+            </Source>
+          ),
+      )}
     </Map>
+    {canTurn && referencePlace && poses?.[focusedIndex] && (
+      <RotateHandle
+        key={focused}
+        mapRef={mapRef}
+        frame={referencePlace.partFrames[focusedIndex]}
+        pose={knobPose}
+        rotation={poses[focusedIndex].rotation}
+        onTurn={turnLive}
+        onCommit={commitTurn}
+        color={colors.reference[focusedIndex]?.line ?? "currentColor"}
+        label={referencePlace.parts[focusedIndex].shortLabel}
+      />
+    )}
     {/* Desktop map chrome (bottom-right, hidden on mobile). */}
     <MapControls
       mapRef={mapRef}
+      fictional={fictional}
       projection={projection}
       onToggleProjection={onToggleProjection}
     />
     {/* Mobile: readout + all actions fused into one bottom-bar kebab. */}
     <BottomBar
       mapRef={mapRef}
+      fictional={fictional}
       projection={projection}
       onToggleProjection={onToggleProjection}
       onReset={onReset}
       canReset={canReset}
       resetLabel={resetLabel}
       readout={readout}
-      referenceColor={referenceColor}
-      targetColor={targetColor}
+      readoutColors={colors}
     />
     </>
   );

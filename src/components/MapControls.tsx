@@ -30,6 +30,8 @@ function Icon({ d }: { d: string }) {
 
 interface MapControlsProps {
   mapRef: RefObject<MapRef | null>;
+  /** Fictional maps are flat only, so the globe toggle steps aside. */
+  fictional: boolean;
   projection: "globe" | "mercator";
   onToggleProjection: () => void;
 }
@@ -38,6 +40,7 @@ interface MapControlsProps {
  *  bottom-bar kebab instead, so the whole cluster is gated `hidden sm:flex`. */
 export default function MapControls({
   mapRef,
+  fictional,
   projection,
   onToggleProjection,
 }: MapControlsProps) {
@@ -64,6 +67,7 @@ export default function MapControls({
 
   return (
     <div className="pointer-events-auto absolute bottom-6 right-6 z-30 hidden flex-col gap-2.5 sm:flex">
+      {!fictional && (
       <Glass className="flex flex-col rounded-xl divide-y divide-foreground/[0.08]">
         <button
           type="button"
@@ -75,6 +79,7 @@ export default function MapControls({
           <Icon d={projection === "globe" ? ICON.map : ICON.globe} />
         </button>
       </Glass>
+      )}
 
       <Glass className="flex flex-col rounded-xl divide-y divide-foreground/[0.08]">
         <button

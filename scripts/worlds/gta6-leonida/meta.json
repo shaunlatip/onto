@@ -1,0 +1,40 @@
+{
+  "scale": {
+    "basis": "Vectorized from Rockstar's official Leonida map poster (printable version, 5775 x 7900 px at 300 dpi) by thresholding water by colour and tracing contours. Meters come from the poster's own legend, '2 inches = 1 mile' (600 px per mile, 2.682 m per px), which matches the printed scale bar (601 px for 1 mile) and the lettered grid, whose lines are exactly 600 px (1 mile) apart.",
+    "confidence": "medium"
+  },
+  "checks": [
+    {
+      "claim": "Official poster legend: '1 inch = 0.5 mile / 2 inches = 1 mile', with a 0-1 mile scale bar and a 1-9 x A-M reference grid",
+      "source": "https://www.rockstargames.com/VI/media/artwork-wallpapers",
+      "measured": "scale bar = 601 px per mile at 300 dpi; grid lines 600 px apart, so each grid square is 1 mile; map frame = 8.99 x 12.53 mi. Land extent 11.97 x 17.99 km (validate.mjs)"
+    },
+    {
+      "claim": "Rockstar, via Edge (Oct 2026): Leonida is roughly twice the size of GTA V's map",
+      "source": "https://mp1st.com/news/gta-6-map-close-to-size-gta-4-gta-5-rdr2-combined-criminal-profile-influence-how-story-unfolds",
+      "measured": "land = 83.37 km² (validate.mjs). That is 1.73x GTA V's measured land area (48.15 km², KeWiS via Sportskeeda) and 1.10x GTA V's 75.84 km² total including water"
+    },
+    {
+      "claim": "Rockstar, via Edge: Leonida's total landmass is nearly as large as the playable maps of GTA IV, GTA V and RDR2 combined",
+      "source": "https://pcgamer.com/games/grand-theft-auto/gta-6s-map-is-almost-as-big-as-rockstars-last-3-games-combined-contains-an-order-of-magnitude-more-interiors",
+      "measured": "land = 83.37 km² (validate.mjs). With commonly quoted totals (GTA IV 16.14 km², GTA V 75.84 km², RDR2 about 75 km²) the sum is about 167 km², so this file is about half of that. The claim probably counts water or uses other baselines; it does not match this scale"
+    },
+    {
+      "claim": "GTA VI Mapping Project v16 (pre-release fan reconstruction on a 1 km grid, about 21 x 20 km overall) estimated about 85.6 km² of land",
+      "source": "https://www.notebookcheck.net/GTA-6-New-map-shows-Leonida-in-unprecedented-detail-and-smaller-than-expected.1404443.0.html",
+      "measured": "land = 83.37 km² (validate.mjs), 2.6% below the fan estimate, from an independent scale basis"
+    },
+    {
+      "claim": "GTA V land area measured at 48.15 km² (75.84 km² with water); GTA IV land 8.06 km² (16.14 km² total)",
+      "source": "https://www.sportskeeda.com/gta/gta-series-the-map-size-every-mainline-game-series",
+      "measured": "Leonida land = 83.37 km² (validate.mjs) = 1.73x GTA V land, 10.3x GTA IV land"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Rockstar Games, Leonida Map Poster (printable, 5775 x 7900 px), from the GTA VI Artwork & Wallpapers pack",
+      "href": "https://www.rockstargames.com/VI/media/artwork-wallpapers",
+      "license": "Copyright Rockstar Games. Offered as a free fan download; coastlines, names and label positions traced from it for size comparison."
+    }
+  ]
+}

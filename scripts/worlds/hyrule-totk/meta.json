@@ -1,0 +1,44 @@
+{
+  "id": "hyrule-totk",
+  "name": "Hyrule",
+  "franchise": "The Legend of Zelda: Tears of the Kingdom",
+  "franchiseShort": "TOTK",
+  "scale": {
+    "basis": "Surface map only. Coordinates are the game's own world positions (1 game unit = 1 m), from Tears of the Kingdom data extracted by zeldamods objmap-totk: field-map areas (Ground.json), LocationMarker points and the surface map tiles. The coastline and lakes were vectorized from the 4 m/px surface tiles (zoom 4), registered to the same coordinates. Land is the 10 × 8 km playable field (x -5000..5000, z -4000..4000) minus open sea. Skyview Tower regions are objmap-totk's drawn outlines, not game data, so they are marked approx.",
+    "confidence": "high"
+  },
+  "checks": [
+    {
+      "claim": "Guinness World Records lists Breath of the Wild's Hyrule as about 62.1 km² (fan estimate from Link's height). The Tears of the Kingdom surface reuses that Hyrule.",
+      "source": "https://www.guinnessworldrecords.com/world-records/512703-largest-nintendo-made-world",
+      "measured": "land polygon = {land_km2} km² ({land_mi2} mi²) (validate.mjs), inside the same 80 km² field as BOTW."
+    },
+    {
+      "claim": "objmap-totk uses the BOTW grid: map units A-1 to J-8 of 1000 × 1000 game units (10 × 8 km) and a 12 × 10 km texture (x ±6000, z ±5000).",
+      "source": "https://github.com/zeldamods/objmap-totk/blob/master/src/util/map.ts",
+      "measured": "land extent = {extent}; the game's surface field-map areas (Ground.json) sum to {areas_total} km²."
+    },
+    {
+      "claim": "Now Loading's BOTW write-up settles on about 61 km² (23.5 mi²); the TOTK surface keeps the BOTW footprint.",
+      "source": "https://nowloading.co/p/how-big-is-zelda-breath-of-the-wild-map/4222329",
+      "measured": "land polygon = {land_km2} km² (validate.mjs); open sea removed = {sea_km2} km²."
+    }
+  ],
+  "sources": [
+    {
+      "label": "zeldamods objmap-totk: game_files (Ground field-map areas, area_data, LocationMarker, Skyview Tower regions, surface map tiles), extracted from Tears of the Kingdom",
+      "href": "https://objmap-totk.zeldamods.org/",
+      "license": "objmap-totk code GPL-3.0; game data and map art © Nintendo, used for reference"
+    },
+    {
+      "label": "zeldamods objmap-totk source (coordinate system)",
+      "href": "https://github.com/zeldamods/objmap-totk",
+      "license": "GPL-3.0"
+    },
+    {
+      "label": "zeldamods objmap (BOTW marker types, reused to classify shared TOTK location markers)",
+      "href": "https://objmap.zeldamods.org/",
+      "license": "objmap code GPL-3.0; game data © Nintendo"
+    }
+  ]
+}

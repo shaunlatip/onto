@@ -25,6 +25,43 @@ instinct visual and exact.
   curated multi-unit regions (Bay Area, New England, EU) that OSM doesn't return as one
   polygon.
 
+- **Several places on one side.** Hover a place in the sentence and a small + appears;
+  add up to five places to either side ("Miami-Dade County, Monroe County and Broward
+  County on New York City"). They're unioned into one outline, and the readout gains a
+  length metric (the longest great-circle span) for the Miami-to-Key-West kind of
+  question.
+- **Fictional worlds at real scale.** Thirteen game and fantasy maps (below) sit in the
+  same search as real places. Lay Manhattan on Leonida, or Westeros on South America.
+  Picking a world swaps the basemap for the world's own map (coast, lakes, rivers,
+  roads, borders and labels) on a flat projection.
+
+## Fictional worlds
+
+Each world is drawn in meters from its source, then projected onto the globe with an
+inverse Lambert azimuthal equal-area projection, so every area and distance the app
+measures is true. The rest of the app doesn't know a world from a country.
+
+| World | Land | Scale from | Confidence |
+| --- | --- | --- | --- |
+| Leonida (GTA VI) | 83.4 km² | Rockstar's official map poster legend, 2 in = 1 mi, matching its scale bar and mile grid | medium |
+| San Andreas (GTA V) | 50.6 km² | In-game satellite map fitted to 61k game path nodes (1 unit = 1 m) | high |
+| Liberty City (GTA IV) | 8.4 km² | In-game map fitted to the game's zone boxes | high |
+| San Andreas (GTA SA) | 28.6 km² | Radar map, game x/y -3000..3000 m | high |
+| Vice City (GTA VC) | 5.8 km² | Fan-redrawn map fitted to 3,952 game object positions | medium |
+| Red Dead Redemption 2 | 38.1 km² | Rockstar's map tiles with a game-to-map fit (1 unit = 1 m) | high |
+| Hyrule (Breath of the Wild) | 74.2 km² | Game coordinates (1 unit = 1 m) from the zeldamods object map; the 10 × 8 km playable field | high |
+| Hyrule (Tears of the Kingdom) | 74.2 km² | Same, from the Tears of the Kingdom surface map | high |
+| Skyrim | 15.4 km² | UESP map in game units, 70 units per meter | medium |
+| The Highlands (Hogwarts Legacy) | 7.0 km² | Overland map in Unreal units (cm) | high |
+| Paldea (Pokémon Scarlet and Violet) | 13.4 km² | In-game map and raid dens, 1 unit taken as 1 m | medium |
+| Middle-earth | 10.4M km² | ME-GIS data scaled 2.0× to Tolkien's stated distances (the Shire, the Anduin, Letter 294) | medium |
+| The Known World (A Song of Ice and Fire) | 34.4M km² | GoTRelease GIS, scaled so the Wall is 300 miles | medium |
+
+Game maps are land only. Published "map size" figures usually include water or the
+whole playable square, so they run higher (GTA V is often quoted at 81 km², Skyrim at
+37 km²). Each world's source file records its checks against published figures in
+`checks`.
+
 ## The parts worth a look
 
 - **Land-accurate boundaries.** Administrative boundaries legally extend over water —
@@ -72,6 +109,19 @@ node scripts/build-regions.mjs                 # → public/data/regions.geojson
 Metros come from GHS-FUA (JRC R2019A); `scripts/build-metros.mjs` rebuilds
 `public/data/metros.geojson` from that ingest (not included in the repo).
 
+Fictional worlds have one source file each in `data/worlds-src/` (format in
+`data/worlds-src/SPEC.md`), produced by the per-world scripts in `scripts/worlds/<id>/`
+from downloads they document. To rebuild the app's world data from those files:
+
+```bash
+node scripts/worlds/validate.mjs data/worlds-src/skyrim.json   # schema, extents, areas
+node scripts/build-worlds.mjs                                  # → public/data/worlds/
+node scripts/build-worlds.mjs skyrim rdr2                      # just these worlds
+```
+
+QA and performance probes (Playwright with SwiftShader, since the map needs WebGL):
+`scripts/qa-compound.mjs`, `scripts/qa-worlds.mjs`, `scripts/perf-worlds.mjs`.
+
 ## Tech
 
 [Next.js](https://nextjs.org) · [MapLibre GL](https://maplibre.org) via
@@ -88,6 +138,14 @@ attribution is required and is shown in the app:
   Land polygons via [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/).
 - **Basemap** — CARTO Positron, built on OpenStreetMap / OpenMapTiles.
 - **Metro areas** — GHS Functional Urban Areas, European Commission JRC (R2019A).
+- **Fictional worlds** — the maps, names and places belong to their publishers
+  (Rockstar Games, Bethesda, Warner Bros. Games, Nintendo, The Pokémon Company,
+  the Tolkien Estate, George R. R. Martin). Outlines were traced for size comparison
+  from fan GIS projects and game data; each world's sources and their licenses are
+  listed in its `data/worlds-src/<id>.json` and credited in the app. Two need care
+  before a public deploy. The Known World's GIS is CC BY-NC-SA 3.0 (non-commercial,
+  share-alike), and ME-GIS (Middle-earth) declares no license and asks to be contacted
+  first.
 
 If you deploy this publicly, respect the
 [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/)

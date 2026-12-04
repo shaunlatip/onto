@@ -100,10 +100,25 @@ export function Glass({ children, className, clip = true }: GlassProps) {
     // setState lives in the timeout callback (not the effect body) so it doesn't
     // trip the cascading-render rule; the debounce also smooths the composer's
     // width animation.
+    let live = true;
     const t = setTimeout(() => {
-      setNormalMap(makeNormalMap(size.w, size.h, size.r, cfg.bevel));
+      const url = makeNormalMap(size.w, size.h, size.r, cfg.bevel);
+      // Decode before swapping it in: the filter remounts with the new map,
+      // and an undecoded feImage paints one frame with no refraction, which
+      // reads as a flicker each time a menu's height changes.
+      const img = new Image();
+      img.src = url;
+      img
+        .decode()
+        .catch(() => {})
+        .then(() => {
+          if (live) setNormalMap(url);
+        });
     }, 110);
-    return () => clearTimeout(t);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [needsMap, size.w, size.h, size.r, cfg.bevel]);
 
   // Rotate the filter id whenever the filter's contents change, so the

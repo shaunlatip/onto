@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Glass } from "@/components/Glass";
 import MorphText from "@/components/MorphText";
-import { takesThe } from "@/lib/article";
+import { splitThe, takesThe } from "@/lib/article";
 import type { SpanColor } from "@/lib/colors";
 import {
   formatMultiple,
@@ -14,8 +14,59 @@ import { cn } from "@/lib/utils";
 
 const KM2_PER_MI2 = 2.589988;
 const KM_PER_MI = 1.609344;
-const METRICS = ["size", "width", "height"] as const;
+const METRICS = ["size", "length", "width", "height"] as const;
 type Metric = (typeof METRICS)[number];
+
+/** Past this many names a side reads "A, B and 3 others" — the composer above
+ *  already lists every one. */
+const MAX_LISTED = 3;
+
+/** Each side's part colors, in the same order as its readout names. */
+export interface ReadoutColors {
+  reference: SpanColor[];
+  target: SpanColor[];
+}
+
+/** One side's names, each in its part's color, as running English: "the Bay
+ *  Area", "Miami-Dade County and Monroe County", "A, B and 3 others". */
+function NameList({
+  names,
+  colors,
+  capitalize,
+}: {
+  names: string[];
+  colors: SpanColor[];
+  capitalize?: boolean;
+}) {
+  const shown = names.length > MAX_LISTED ? names.slice(0, MAX_LISTED - 1) : names;
+  const others = names.length - shown.length;
+  const items = shown.map((full, i) => {
+    // A name with its own "The" ("The North") reads "the North" mid-sentence.
+    const { the, rest: n } = splitThe(full);
+    const article =
+      the || takesThe(n) ? (capitalize && i === 0 ? "The " : "the ") : "";
+    let sep = ", ";
+    if (i === 0) sep = "";
+    else if (i === shown.length - 1 && !others) sep = " and ";
+    return (
+      <span key={`${i}-${n}`}>
+        {sep}
+        {article}
+        <MorphText
+          text={n}
+          className="font-semibold transition-colors duration-300"
+          style={{ color: colors[i]?.ink }}
+        />
+      </span>
+    );
+  });
+  return (
+    <>
+      {items}
+      {others > 0 && ` and ${others} others`}
+    </>
+  );
+}
 
 function fmtNum(km: number, isArea: boolean, unit: AreaUnit): string {
   const v = unit === "km" ? km : km / (isArea ? KM2_PER_MI2 : KM_PER_MI);
@@ -24,8 +75,7 @@ function fmtNum(km: number, isArea: boolean, unit: AreaUnit): string {
 
 interface ReadoutProps {
   data: ReadoutData;
-  referenceColor: SpanColor;
-  targetColor: SpanColor;
+  colors: ReadoutColors;
 }
 
 /** The comparison — ratio and both figures — without any surrounding chrome.
@@ -34,8 +84,7 @@ interface ReadoutProps {
  *  comes from the wrapper. */
 export function ReadoutContent({
   data,
-  referenceColor,
-  targetColor,
+  colors,
   variant,
 }: ReadoutProps & { variant: "card" | "bar" }) {
   const [metric, setMetric] = useState<Metric>("size");
@@ -79,13 +128,8 @@ export function ReadoutContent({
 
   const claim = (
     <>
-      {takesThe(data.familiarName) && "The "}
-      <MorphText
-        text={data.familiarName}
-        className="font-semibold transition-colors duration-300"
-        style={{ color: referenceColor.ink }}
-      />{" "}
-      is{" "}
+      <NameList names={data.familiarNames} colors={colors.reference} capitalize />{" "}
+      {data.familiarNames.length > 1 ? "are" : "is"}{" "}
       {sameSize ? (
         <>about the same {metricBtn} as</>
       ) : (
@@ -94,12 +138,7 @@ export function ReadoutContent({
           the {metricBtn} of
         </>
       )}{" "}
-      {takesThe(data.newName) && "the "}
-      <MorphText
-        text={data.newName}
-        className="font-semibold transition-colors duration-300"
-        style={{ color: targetColor.ink }}
-      />
+      <NameList names={data.newNames} colors={colors.target} />
     </>
   );
   const figures = (
@@ -141,8 +180,7 @@ export function ReadoutContent({
  *  same content fused into the bottom-bar pill (see BottomBar). */
 export default function Readout({
   data,
-  referenceColor,
-  targetColor,
+  colors,
 }: ReadoutProps) {
   return (
     <Glass
@@ -155,8 +193,7 @@ export default function Readout({
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-foreground/[0.03] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <ReadoutContent
         data={data}
-        referenceColor={referenceColor}
-        targetColor={targetColor}
+        colors={colors}
         variant="card"
       />
     </Glass>

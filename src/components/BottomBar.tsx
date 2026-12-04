@@ -5,7 +5,7 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { Glass } from "@/components/Glass";
 import { ReadoutContent } from "@/components/Readout";
 import { useGlass } from "@/components/GlassConfig";
-import type { SpanColor } from "@/lib/colors";
+import type { ReadoutColors } from "@/components/Readout";
 import type { Readout as ReadoutData } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
@@ -40,14 +40,15 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
 
 interface BottomBarProps {
   mapRef: RefObject<MapRef | null>;
+  /** Fictional maps are flat only, so the globe toggle steps aside. */
+  fictional: boolean;
   projection: "globe" | "mercator";
   onToggleProjection: () => void;
   onReset: () => void;
   canReset: boolean;
   resetLabel: string;
   readout: ReadoutData | null;
-  referenceColor: SpanColor;
-  targetColor: SpanColor;
+  readoutColors: ReadoutColors;
 }
 
 /** Mobile-only. One glass pill at the bottom-center that fuses the comparison
@@ -56,14 +57,14 @@ interface BottomBarProps {
  *  original centered readout card + bottom-right MapControls instead. */
 export default function BottomBar({
   mapRef,
+  fictional,
   projection,
   onToggleProjection,
   onReset,
   canReset,
   resetLabel,
   readout,
-  referenceColor,
-  targetColor,
+  readoutColors,
 }: BottomBarProps) {
   const { setOpen } = useGlass();
   const [isFull, setIsFull] = useState(false);
@@ -111,6 +112,7 @@ export default function BottomBar({
   return (
     <div
       ref={menuRef}
+      data-bottom-bar
       className={cn(
         // bottom-4 mirrors the composer chip's top-4 inset. Cold state tucks the
         // lone kebab into the bottom-right corner; with stats it centers and
@@ -135,6 +137,7 @@ export default function BottomBar({
               <Icon d={ICON.onto} size={17} />
               Onto
             </button>
+            {!fictional && (
             <button
               type="button"
               onClick={() => {
@@ -146,6 +149,7 @@ export default function BottomBar({
               <Icon d={isGlobe ? ICON.map : ICON.globe} size={17} />
               {isGlobe ? "Flat map" : "Globe"}
             </button>
+            )}
             <button type="button" onClick={() => zoomBy(1)} className={row}>
               <Icon d={ICON.zoomIn} size={17} />
               Zoom in
@@ -194,8 +198,7 @@ export default function BottomBar({
           <div className="min-w-0 text-left">
             <ReadoutContent
               data={readout}
-              referenceColor={referenceColor}
-              targetColor={targetColor}
+              colors={readoutColors}
               variant="bar"
             />
           </div>

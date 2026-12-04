@@ -96,4 +96,6 @@ export const FIT_PADDING = 96;
 
 /** Cap on how far a single-place fit zooms in — kept in sync between the
  *  fitBounds call and the tile prefetch that warms its landing tiles. */
-export const FIT_MAX_ZOOM = 12;
+/** 16 lets a campus or a park (2–3 km) fill the frame; a city fits well short
+ *  of it. */
+export const FIT_MAX_ZOOM = 16;

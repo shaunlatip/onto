@@ -9,22 +9,35 @@ import GlassControls from "@/components/GlassControls";
 import { MapStyleProvider, useMapStyle } from "@/components/MapStyleConfig";
 import PlaceComposer from "@/components/PlaceComposer";
 import Readout from "@/components/Readout";
+import SkiPanel from "@/components/SkiPanel";
 import SettingsSheet from "@/components/SettingsSheet";
 import SpaceField from "@/components/SpaceField";
 import { backgroundClassName } from "@/lib/background";
-import { ColorAssigner, PALETTE, type SpanColor } from "@/lib/colors";
-import { mapStyleUrl } from "@/lib/map";
+import { ColorAssigner } from "@/lib/colors";
+import { hasSki, skiHome, skiPlaced } from "@/lib/ski";
+import type { ReadoutColors } from "@/components/Readout";
+import { FIT_MAX_ZOOM, mapStyleUrl } from "@/lib/map";
 import {
+  buildFromParts,
   featureBounds,
-  placeOverlay,
+  groupPoses,
+  placeFeatures,
   readout,
   unionBounds,
   type Bounds,
 } from "@/lib/geo";
-import type { Place } from "@/lib/types";
+import type { Place, PlaceGeometry, PlacePart, Pose } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { loadedWorld, worldAttribution, worldStyle } from "@/lib/worlds";
+import { WorldCredits } from "@/components/AttributionLine";
 
 const SpanMap = dynamic(() => import("@/components/SpanMap"), { ssr: false });
+
+const NO_COLORS: ReadoutColors = { reference: [], target: [] };
+
+/** A fictional outline longer than this, laid over the real Earth, opens on
+ *  the globe (see flatIfFictional). */
+const GLOBE_ABOVE_KM = 2500;
 
 /** Phosphor caret-down — reveals to the right of the wordmark on hover / open,
  *  rotates 180° to mean "open" (see the Onto menu toggle below). */
@@ -64,9 +77,11 @@ function HomeInner() {
 
   const [reference, setReference] = useState<Place | null>(null);
   const [target, setTarget] = useState<Place | null>(null);
-  const [referenceColor, setReferenceColor] = useState<SpanColor>(PALETTE[0]);
-  const [targetColor, setTargetColor] = useState<SpanColor>(PALETTE[1]);
-  const [placement, setPlacement] = useState<[number, number] | null>(null);
+  const [colors, setColors] = useState<ReadoutColors>(NO_COLORS);
+  // Where each part of X sits and how it's turned, by part id: every part is
+  // dragged (and, focused, turned) on its own. A part without an entry is put
+  // where the whole place would land on Y's center, unturned.
+  const [poses, setPoses] = useState<Record<string, Pose>>({});
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [resetKey, setResetKey] = useState(0);
   // The camera has left the home globe (panned, or zoomed away from it).
@@ -75,37 +90,119 @@ function HomeInner() {
   function reset() {
     setReference(null);
     setTarget(null);
-    setPlacement(null);
+    setColors(NO_COLORS);
+    setPoses({});
     setProjection("globe");
     setResetKey((k) => k + 1);
   }
 
-  // Any new selection re-centers the familiar place (X) onto the new place (Y),
-  // and assigns/keeps that place's session color.
-  function selectReference(p: Place) {
-    setReference(p);
-    setReferenceColor(assigner.colorFor(p.id));
-    setPlacement((target ?? p).center);
+  // Every place on screen gets its own color, and keeps it as others come and
+  // go (or as the sides swap).
+  function recolor(ref: Place | null, tgt: Place | null) {
+    const ids = (p: Place | null) => p?.parts.map((x) => x.id) ?? [];
+    const all = assigner.assign([...ids(ref), ...ids(tgt)]);
+    const n = ids(ref).length;
+    setColors({ reference: all.slice(0, n), target: all.slice(n) });
   }
-  function selectTarget(p: Place) {
+
+  // Fictional places default to the flat map: their worlds are drawn as 2D
+  // maps, and a globe of a game map means nothing. (A fictional target forces
+  // flat below; a fictional outline over a real place can still be toggled.)
+  // Exception: a continent-sized fictional outline over the real Earth. It is
+  // moved rigidly over the sphere, so on the globe it keeps its shape, while
+  // Mercator stretches its north and south ends by different amounts and
+  // bends its long edges, so it seems to warp and turn as it's dragged.
+  function flatIfFictional(p: Place, overRealEarth: boolean) {
+    if (!p.world) return;
+    setProjection(
+      overRealEarth && p.lengthKm > GLOBE_ABOVE_KM ? "globe" : "mercator",
+    );
+  }
+
+  // A new familiar place (X) lands on the new place (Y); parts already placed
+  // stay where they were put. A new Y re-centers all of X on it. Each side
+  // gets or keeps its session colors.
+  function selectReference(parts: PlacePart[]) {
+    if (!parts.length) {
+      setReference(null);
+      recolor(null, target);
+      return;
+    }
+    const p = buildFromParts(parts);
+    setReference(p);
+    recolor(p, target);
+    flatIfFictional(p, !!target && !target.world);
+  }
+  function selectTarget(parts: PlacePart[]) {
+    if (!parts.length) return;
+    const p = buildFromParts(parts);
     setTarget(p);
-    setTargetColor(assigner.colorFor(p.id));
-    setPlacement(p.center);
+    recolor(reference, p);
+    setPoses({});
+    flatIfFictional(p, false);
+    if (!p.world && reference) flatIfFictional(reference, true);
+  }
+  // A focused part removed from the map (Backspace): out of the sentence too.
+  function removeReferencePart(id: string) {
+    if (!reference) return;
+    selectReference(reference.parts.filter((x) => x.id !== id));
+  }
+  // A place's detailed outline replaced its preview. Same place, same color,
+  // same placement and framing; only the outline sharpens. Functional updates,
+  // since this lands a moment after the pick that started it.
+  function refine(id: string, geometry: PlaceGeometry) {
+    const sharpen = (p: Place | null) =>
+      p?.parts.some((x) => x.id === id)
+        ? buildFromParts(
+            p.parts.map((x) => (x.id === id ? { ...x, geometry } : x)),
+          )
+        : p;
+    setReference(sharpen);
+    setTarget(sharpen);
   }
   function swap() {
     if (!reference || !target) return;
     setReference(target);
     setTarget(reference);
-    setReferenceColor(assigner.colorFor(target.id));
-    setTargetColor(assigner.colorFor(reference.id));
-    setPlacement(reference.center);
+    recolor(target, reference);
+    setPoses({});
   }
 
-  const referenceFeature = useMemo(
-    () => (reference && placement ? placeOverlay(reference, placement) : null),
-    [reference, placement],
+  // The map on screen: the target's world, or with no target the familiar
+  // place's (so a lone fictional pick shows its own map, not open ocean at
+  // 0°, 0°). Every pick downloads its world first, so it's in the cache.
+  const worldId = target ? target.world?.id : reference?.world?.id;
+  const world = worldId ? (loadedWorld(worldId) ?? null) : null;
+  const mapStyle = useMemo(
+    () => (world ? worldStyle(world, styleKey) : mapStyleUrl(styleKey)),
+    [world, styleKey],
   );
-  const targetFeature = target?.feature ?? null;
+  const credits = useMemo(() => (world ? worldAttribution(world) : []), [world]);
+  const shownProjection = world ? "mercator" : projection;
+
+  // X's parts in order, each at its own pose or its share of the whole
+  // place's landing spot on Y.
+  const referencePoses = useMemo<Pose[] | null>(() => {
+    if (!reference) return null;
+    const home = groupPoses(reference, (target ?? reference).center);
+    return reference.parts.map((p, i) => poses[p.id] ?? home[i]);
+  }, [reference, target, poses]);
+  const referenceData = useMemo(
+    () =>
+      reference && referencePoses
+        ? placeFeatures(reference, colors.reference, referencePoses)
+        : null,
+    [reference, colors, referencePoses],
+  );
+  const targetData = useMemo(
+    () => (target ? placeFeatures(target, colors.target) : null),
+    [target, colors],
+  );
+  const skiTarget = useMemo(() => skiHome(target), [target]);
+  const skiReference = useMemo(
+    () => skiPlaced(reference, referencePoses),
+    [reference, referencePoses],
+  );
 
   const fitKey = `${reference?.id ?? ""}|${target?.id ?? ""}`;
   const fitBounds = useMemo<Bounds | null>(() => {
@@ -127,22 +224,28 @@ function HomeInner() {
   const resetLabel = anyPlace ? "Reset" : "Reset view";
 
   return (
+    <WorldCredits.Provider value={credits}>
     <main
       className={`relative h-dvh w-full overflow-hidden ${backgroundClassName(bgKey)}`}
     >
       {bgKey === "space" && <SpaceField />}
       <SpanMap
-        mapStyleUrl={mapStyleUrl(styleKey)}
-        targetFeature={targetFeature}
-        targetColor={targetColor}
-        referenceFeature={referenceFeature}
-        referenceColor={referenceColor}
+        mapStyle={mapStyle}
+        fictional={!!world}
+        // Game maps are a few km across; let a district fill the screen.
+        fitMaxZoom={world ? 17 : FIT_MAX_ZOOM}
+        targetData={targetData}
+        referenceData={referenceData}
+        skiTarget={skiTarget}
+        skiReference={skiReference}
+        colors={colors}
         referencePlace={reference}
-        placement={placement}
-        onDrag={setPlacement}
+        poses={referencePoses}
+        onPose={(id, pose) => setPoses((all) => ({ ...all, [id]: pose }))}
+        onRemovePart={removeReferencePart}
         fitBounds={fitBounds}
         fitKey={fitKey}
-        projection={projection}
+        projection={shownProjection}
         onToggleProjection={() =>
           setProjection((p) => (p === "globe" ? "mercator" : "globe"))
         }
@@ -225,7 +328,7 @@ function HomeInner() {
 
       {/* Composer: top-center. Desktop keeps the original size; mobile scales
           down (see PlaceComposer + the padding below). */}
-      <div className="absolute left-1/2 top-4 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2">
+      <div data-composer-card className="absolute left-1/2 top-4 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 sm:max-w-[min(52rem,calc(100vw-15rem))]">
         <Glass
           clip={false}
           className="span-elastic group rounded-[1.75rem] px-4 py-3 sm:px-6 sm:py-3.5"
@@ -240,11 +343,12 @@ function HomeInner() {
           <PlaceComposer
             reference={reference}
             target={target}
-            referenceColor={reference ? referenceColor : null}
-            targetColor={target ? targetColor : null}
+            referenceColors={colors.reference}
+            targetColors={colors.target}
             onReference={selectReference}
             onTarget={selectTarget}
             onSwap={swap}
+            onRefine={refine}
             compact={both}
           />
         </Glass>
@@ -254,13 +358,15 @@ function HomeInner() {
           bottom-bar pill instead. */}
       {r && (
         <div className="pointer-events-none absolute bottom-7 left-1/2 z-20 hidden -translate-x-1/2 px-4 duration-500 animate-in fade-in slide-in-from-bottom-3 sm:block">
-          <Readout
-            data={r}
-            referenceColor={referenceColor}
-            targetColor={targetColor}
-          />
+          <Readout data={r} colors={colors} />
         </div>
       )}
+
+      {/* Ski resort facts: left side, only while a resort is picked. */}
+      {(hasSki(reference) || hasSki(target)) && (
+        <SkiPanel reference={reference} target={target} colors={colors} />
+      )}
     </main>
+    </WorldCredits.Provider>
   );
 }

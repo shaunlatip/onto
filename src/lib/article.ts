@@ -46,6 +46,16 @@ const OF_FORM =
 const SUFFIX =
   /\s(?:area|region|peninsula|desert|basin|plateau|ocean|sea|river|delta|strait|canal|channel|islands|isles|keys|emirates|states|territories|mountains|lakes|union)$/i;
 
+/** Split a leading "The" off a name that carries its own ("The North", "The
+ *  Known World"), so running text can lowercase it mid-sentence: "on the
+ *  North". `the` is "the " or "". */
+export function splitThe(name: string): { the: string; rest: string } {
+  const m = /^the\s+(.+)$/i.exec(name.trim());
+  // Keep "The Hague": a real place name whose article is part of the name.
+  if (!m || /^hague$/i.test(m[1])) return { the: "", rest: name };
+  return { the: "the ", rest: m[1] };
+}
+
 export function takesThe(name: string): boolean {
   const n = name.trim();
   // Already carries its own article ("The Hague").
