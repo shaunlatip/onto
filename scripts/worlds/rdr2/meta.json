@@ -1,0 +1,35 @@
+{
+  "scale": {
+    "basis": "Game units are metres (RAGE engine). The outline, water and state/district borders were vectorized from Rockstar's own map tiles at zoom 4 (16 px per map unit, about 4.03 m per px) and converted to game metres with RDR2CollectorsMap's game-to-map fit (lat = 0.01552*y - 63.6, lng = 0.01552*x + 111.29), so 1 map unit = 64.43 m; the collectors' railroads and fast-travel points line up with the tiles under the same transform.",
+    "confidence": "high"
+  },
+  "checks": [
+    {
+      "claim": "RDR2's map is commonly quoted as about 29 sq mi (75 km²)",
+      "source": "https://cyberpost.co/how-big-is-rdr2-map/",
+      "measured": "land polygon = 38.10 km² (14.71 mi²) including Flat Iron Lake and the Lannahechee/San Luis reaches inside the map edge; dry land (sum of the five states) = 31.03 km². The fan figure is about 2x what game coordinates give."
+    },
+    {
+      "claim": "Twinfinite estimated RDR2 at about 30 mi² from time taken to cross the map",
+      "source": "https://twinfinite.net/ps4/this-console-generations-8-largest-open-world-maps/18/",
+      "measured": "extent 10.81 km x 7.53 km (6.7 x 4.7 mi); land polygon 14.71 mi² (validate.mjs). A crossing-time estimate overstates area."
+    },
+    {
+      "claim": "Rockstar said GTA VI's Leonida is roughly three times RDR2's playable area",
+      "source": "https://www.vice.com/en/article/gta-6-map-size-confirmed-rockstar-previews/",
+      "measured": "this file's 38.10 km² implies Leonida of about 114 km²; compare with gta6-leonida.json"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Rockstar Games Social Club RDR2 map tiles (traced for outline, water, borders, label positions)",
+      "href": "https://s.rsg.sc/sc/images/games/RDR2/map/game/0/0/0.jpg",
+      "license": "© Rockstar Games; traced, tiles not redistributed"
+    },
+    {
+      "label": "RDR2CollectorsMap by jeanropke and contributors (game-to-map transform, roads, railroads, fast-travel points)",
+      "href": "https://github.com/jeanropke/RDR2CollectorsMap",
+      "license": "Unlicense (public domain)"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "claim": "The Wall runs 300 miles (100 leagues, 483 km) east to west (A Game of Thrones). This is the scale anchor.",
+    "source": "https://en.wikipedia.org/wiki/World_of_A_Song_of_Ice_and_Fire",
+    "measured": "Wall line = 482.7 km after rounding (build.mjs); set by construction, so it checks the math, not the map"
+  },
+  {
+    "claim": "The Wall to the south coast of Dorne is about 3,000 miles (1,000 leagues), per A Wiki of Ice and Fire",
+    "source": "https://reactormag.com/how-big-is-the-planet-that-westeros-is-on/",
+    "measured": "Wall (mid) to southernmost Westeros = 5,090 km = 3,163 mi (build.mjs), 5% over"
+  },
+  {
+    "claim": "GRRM (2012): the lands beyond the Wall are 'considerably larger than Iceland, probably larger than Greenland' (Greenland = 2,166,086 km²)",
+    "source": "https://www.smartertravel.com/game-of-thrones-exclusive-george-r-r-martin-talks-season-two-the-winds-of-winter-and-real-world-influences-for-a-song-of-ice-and-fire/",
+    "measured": "Beyond the Wall = 2,548,687 km² (validate.mjs), 1.18x Greenland; cut off by the map's north edge, so a lower bound"
+  },
+  {
+    "claim": "Westeros is often said to be roughly the size of South America (17,840,000 km²); this is a loose comparison, mostly of length",
+    "source": "https://en.wikipedia.org/wiki/World_of_A_Song_of_Ice_and_Fire",
+    "measured": "Westeros mainland = 10,311,076 km² (validate.mjs), 0.58x South America; length 6,647 km including the speculative far north vs South America's ~7,600 km"
+  },
+  {
+    "claim": "The North is 'nearly as big as the other six kingdoms combined' (A Game of Thrones, Eddard I)",
+    "source": "https://en.wikipedia.org/wiki/World_of_A_Song_of_Ice_and_Fire",
+    "measured": "The North incl. the Gift = 3,000,466 km² vs the six southern mainland kingdoms = 4,890,529 km² (build.mjs), ratio 0.61"
+  }
+]

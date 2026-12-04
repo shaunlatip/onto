@@ -1,0 +1,44 @@
+{
+  "id": "hyrule-botw",
+  "name": "Hyrule",
+  "franchise": "The Legend of Zelda: Breath of the Wild",
+  "franchiseShort": "BOTW",
+  "scale": {
+    "basis": "Coordinates are the game's own world positions (1 game unit = 1 m), taken from game data extracted by zeldamods objmap: tower regions (MapTower), field-map areas (FieldMapArea) and LocationMarker points. The coastline and lakes were vectorized from objmap's 4 m/px map texture, which is registered to the same coordinates. Land is the 10 × 8 km playable field (x -5000..5000, z -4000..4000, map units A-1..J-8) minus open sea; the out-of-bounds backdrop beyond it on the 12 × 10 km texture is excluded.",
+    "confidence": "high"
+  },
+  "checks": [
+    {
+      "claim": "Guinness World Records lists Breath of the Wild's Hyrule as about 62.1 km², a fan estimate (\"EngineeringHyrule\") scaled from Link's height.",
+      "source": "https://www.guinnessworldrecords.com/world-records/512703-largest-nintendo-made-world",
+      "measured": "land polygon = {land_km2} km² ({land_mi2} mi²) (validate.mjs). The game's own coordinates put the field at 80 km² before removing {sea_km2} km² of sea. The Link-height estimate is lower than the game's coordinates give."
+    },
+    {
+      "claim": "objmap's map grid splits the playable field into map units A-1 to J-8, each 1000 × 1000 game units, i.e. 10 × 8 km; its texture spans x ±6000, z ±5000 (12 × 10 km) including the unreachable border.",
+      "source": "https://github.com/zeldamods/objmap/blob/master/src/util/map.ts",
+      "measured": "land extent = {extent}; the 15 MapTower regions from game data tile the field and sum to {towers_total} km² before clipping to land."
+    },
+    {
+      "claim": "Field-map areas (FieldMapArea, the game's weather/ecosystem zones) cover the whole playable field.",
+      "source": "https://objmap.zeldamods.org/game_files/ecosystem/FieldMapArea.json",
+      "measured": "FieldMapArea polygons sum to {areas_total} km²; land after removing sea = {land_km2} km²."
+    },
+    {
+      "claim": "Now Loading's write-up settles on about 61 km² (23.5 mi²) for the open world, with fan estimates elsewhere ranging from 21 km² (8.3 mi², travel time) to 360 km² (pre-release).",
+      "source": "https://nowloading.co/p/how-big-is-zelda-breath-of-the-wild-map/4222329",
+      "measured": "land polygon = {land_km2} km² (validate.mjs)."
+    }
+  ],
+  "sources": [
+    {
+      "label": "zeldamods objmap: game_files (MapTower, FieldMapArea, area_data, LocationMarker, map texture), extracted from Breath of the Wild",
+      "href": "https://objmap.zeldamods.org/",
+      "license": "objmap code GPL-3.0; game data and map art © Nintendo, used for reference"
+    },
+    {
+      "label": "zeldamods objmap source (coordinate system, tower region names)",
+      "href": "https://github.com/zeldamods/objmap",
+      "license": "GPL-3.0"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "gtavc-vice-city",
+  "name": "Vice City",
+  "franchise": "Grand Theft Auto: Vice City",
+  "franchiseShort": "GTA VC",
+  "scale": {
+    "basis": "Game units are meters. The coastline is vectorized from the GTA Wiki full-map image (3660 px, a fan redraw of the radar map); its frame was fitted to 3,952 object positions from the game's IPL map files (x -2222..1381, y -1911..1697, 0.985 m per pixel, x and y scales within 0.15%, mean miss 0.6 px). Districts are the game's own info-zone boxes clipped to land; islands come from the coastline.",
+    "confidence": "medium"
+  },
+  "checks": [
+    {
+      "claim": "Vice City's map is commonly listed at 9.11 km² (3.52 mi²)",
+      "source": "https://insider-gaming.com/a-list-of-every-gta-map-and-its-size/",
+      "measured": "land polygon = 5.84 km² (2.26 mi²); land extent 2.85 km × 3.44 km = 9.80 km² bounding box, so the 9.11 figure matches a box around the islands including the bay, not land (validate.mjs)"
+    },
+    {
+      "claim": "The game's whole-city zone VICE_C spans x -2400..1600, y -2000..2000 game units (4 × 4 km)",
+      "source": "https://www.grandtheftwiki.com/ZONE",
+      "measured": "all land falls inside that box; extent 2.85 km × 3.44 km"
+    },
+    {
+      "claim": "Object positions from the game's IPL files put the Vercetti Estate at about (-380, -575) and the Ocean View Hotel at (222, -1282)",
+      "source": "https://github.com/goodidea82/SAxVCxLC",
+      "measured": "both land on the drawn mansion and hotel; 98% of all 3,952 IPL objects fall within 4 m of drawn land after the fit (fit.py)"
+    }
+  ],
+  "sources": [
+    {
+      "label": "GTA Wiki full Vice City map (LeafLinks-, Downtown- and OceanBeach-GTAVC-MapFull.jpg, median-combined to drop the highlight)",
+      "href": "https://gta.wiki/w/File:LeafLinks-GTAVC-MapFull.jpg",
+      "license": "Fan-made map on GTA Wiki, used under its fair-use terms (site text CC BY-NC-SA 3.0); map content © Rockstar Games"
+    },
+    {
+      "label": "SAxVCxLC mod by goodidea82 and contributors: Vice City info.zon zones and IPL map files (translated +8250, -8250)",
+      "href": "https://github.com/goodidea82/SAxVCxLC",
+      "license": "No license stated; zone and placement data © Rockstar Games"
+    }
+  ]
+}

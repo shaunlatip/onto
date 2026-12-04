@@ -1,0 +1,39 @@
+{
+  "id": "gtasa-san-andreas",
+  "name": "San Andreas",
+  "franchise": "Grand Theft Auto: San Andreas",
+  "franchiseShort": "GTA SA",
+  "scale": {
+    "basis": "Game units are meters. The coastline is vectorized from the MTA:SA 2048 px radar map, which maps game x,y -3000..3000 linearly to pixels (2.93 m per pixel); water was classified by color and bridges/piers cut. Places are the game's own zone boxes (SA-MP zone dump) unioned per name and clipped to land; the boxes line up with the towns, airports and coast on the radar map, which confirms the georeferencing.",
+    "confidence": "high"
+  },
+  "checks": [
+    {
+      "claim": "The playable square is 6,000 x 6,000 game units (meters), i.e. 36 km² including water, often quoted as 13.9 mi²",
+      "source": "https://www.videogamer.com/news/gta-5s-map-is-bigger-than-gta-4-san-andreas-and-red-dead-redemption-combined",
+      "measured": "extent 5.98 km × 5.97 km; land area 28.55 km² (11.02 mi²), so about 21% of the square is water (validate.mjs)"
+    },
+    {
+      "claim": "GTA Wiki: the in-game state's area is estimated at 33 km² (12.7 mi²)",
+      "source": "https://gta.wiki/w/San_Andreas_(3D_Universe)",
+      "measured": "land polygon = 28.55 km²; the wiki figure sits between land (28.6) and the full square (36)"
+    },
+    {
+      "claim": "Guinness World Records: San Andreas covers roughly 44 km² (17 mi²)",
+      "source": "https://www.guinnessworldrecords.com/world-records/86419-largest-playable-area-in-a-grand-theft-auto-videogame",
+      "measured": "larger than even the full 36 km² square; likely counts the out-of-bounds sea. Land polygon = 28.55 km²"
+    }
+  ],
+  "sources": [
+    {
+      "label": "MTA:SA radar map (map_2048.png), multitheftauto/mtasa-blue; imagery derived from Rockstar Games' San Andreas radar textures",
+      "href": "https://github.com/multitheftauto/mtasa-blue/blob/master/Shared/data/MTA%20San%20Andreas/MTA/cgui/images/map_2048.png",
+      "license": "Repository GPL-3.0; underlying map art © Rockstar Games"
+    },
+    {
+      "label": "SA-MP Map Zones by kristoisberg (zone boxes from the game's zone data)",
+      "href": "https://github.com/kristoisberg/samp-map-zones",
+      "license": "No license stated; zone coordinates are game data © Rockstar Games"
+    }
+  ]
+}

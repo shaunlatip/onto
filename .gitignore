@@ -41,6 +41,9 @@ yarn-error.log*
 next-env.d.ts
 .gstack/
 
+# Python caches from the world build scripts
+__pycache__/
+
 # harden-check reports and Playwright artifacts
 .harden/
 test-results/
