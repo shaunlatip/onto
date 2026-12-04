@@ -86,6 +86,17 @@ const noOverflow = (loc) => loc.evaluate((el) => [...el.querySelectorAll("*"), e
   check((await featureCount(page, "ski-target")) > 50, `target runs and lifts on the map: ${await featureCount(page, "ski-target")}`);
   check(await noOverflow(panel(page)), "single view has no horizontal overflow");
   await page.screenshot({ path: `${out}/single.png` });
+  // Up close, runs and lifts carry their names.
+  await page.evaluate(() => window.__ontoMap.jumpTo({ center: [-106.375, 39.615], zoom: 13.5 }));
+  await page.waitForTimeout(600);
+  await idle(page);
+  const names = await page.evaluate(() => {
+    const m = window.__ontoMap;
+    const q = (id) => m.queryRenderedFeatures({ layers: [id] }).map((f) => f.properties.n);
+    return { runs: q("ski-target-run-names"), lifts: q("ski-target-lift-names") };
+  });
+  check(names.runs.length > 20 && names.lifts.length > 5, `run and lift names up close: ${names.runs.length} runs, ${names.lifts.length} lifts (e.g. ${names.lifts[0]})`);
+  await page.screenshot({ path: `${out}/names.png` });
 
   /* Compare */
   await pick(page, fields(page).first(), "Park City", "Epic Pass");

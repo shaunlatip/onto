@@ -156,7 +156,8 @@ export async function resortGeometry(id: string): Promise<PlaceGeometry | null> 
 
 interface SkiLines {
   lines: Position[][];
-  props: { kind: "run" | "lift"; c: string }[];
+  /** `n`, the run or lift name where OpenStreetMap has one, labels it. */
+  props: { kind: "run" | "lift"; c: string; n?: string }[];
 }
 
 const LIFT_INK = "#30353b";
@@ -172,8 +173,8 @@ function linesOf(r: Resort): SkiLines {
       props.push(p);
     }
   };
-  for (const f of r.runs.features) add(f.geometry, { kind: "run", c: color.get(f.properties.d) ?? GREY });
-  for (const f of r.lifts.features) add(f.geometry, { kind: "lift", c: LIFT_INK });
+  for (const f of r.runs.features) add(f.geometry, { kind: "run", c: color.get(f.properties.d) ?? GREY, n: f.properties.n });
+  for (const f of r.lifts.features) add(f.geometry, { kind: "lift", c: LIFT_INK, n: f.properties.n });
   return { lines, props };
 }
 

@@ -12,6 +12,7 @@ import type {
   ExpressionSpecification,
   GeoJSONSource,
   StyleSpecification,
+  SymbolLayerSpecification,
 } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import {
@@ -117,6 +118,26 @@ const RUN_WIDTH: ExpressionSpecification = [
 const LIFT_WIDTH: ExpressionSpecification = [
   "interpolate", ["linear"], ["zoom"], 9, 0.6, 13, 1.1, 16, 1.8,
 ];
+/** Run and lift names: the basemap's own Montserrat (CARTO glyphs, which
+ *  the fictional worlds' styles load too). */
+const SKI_FONT = {
+  run: ["Montserrat Medium", "Open Sans Regular", "Noto Sans Regular"],
+  lift: ["Montserrat Regular Italic", "Open Sans Italic", "Noto Sans Regular"],
+};
+const SKI_LABEL: SymbolLayerSpecification["layout"] = {
+  "symbol-placement": "line",
+  "text-field": ["get", "n"],
+  "text-size": ["interpolate", ["linear"], ["zoom"], 13, 10.5, 16, 12.5],
+  "text-max-angle": 35,
+  // beside the line, not on it, so the line doesn't show between words
+  "text-offset": [0, -0.85],
+  "text-padding": 4,
+  "symbol-spacing": 320,
+};
+const SKI_LABEL_PAINT: SymbolLayerSpecification["paint"] = {
+  "text-halo-color": "rgba(255,255,255,0.92)",
+  "text-halo-width": 1.4,
+};
 
 const REFERENCE_SOURCE = "reference";
 const REFERENCE_FILL = "reference-fill";
@@ -729,6 +750,25 @@ export default function SpanMap({
                   "line-dasharray": [6, 1.5],
                 }}
               />
+              {/* Names along the lines, once the resort is big enough to
+                  read: runs in their grade's color, lifts in italic ink.
+                  Lifts sit above runs, so a lift wins a crowded spot. */}
+              <Layer
+                id={`${id}-run-names`}
+                type="symbol"
+                minzoom={13}
+                filter={["all", ["==", ["get", "kind"], "run"], ["has", "n"]]}
+                layout={{ ...SKI_LABEL, "text-font": SKI_FONT.run }}
+                paint={{ "text-color": ["get", "c"], ...SKI_LABEL_PAINT }}
+              />
+              <Layer
+                id={`${id}-lift-names`}
+                type="symbol"
+                minzoom={12.5}
+                filter={["all", ["==", ["get", "kind"], "lift"], ["has", "n"]]}
+                layout={{ ...SKI_LABEL, "text-font": SKI_FONT.lift }}
+                paint={{ "text-color": ["get", "c"], ...SKI_LABEL_PAINT }}
+              />
             </Source>
           ),
       )}
@@ -742,7 +782,7 @@ export default function SpanMap({
         rotation={poses[focusedIndex].rotation}
         onTurn={turnLive}
         onCommit={commitTurn}
-        color={colors.reference[focusedIndex]?.ink ?? "currentColor"}
+        color={colors.reference[focusedIndex]?.line ?? "currentColor"}
         label={referencePlace.parts[focusedIndex].shortLabel}
       />
     )}

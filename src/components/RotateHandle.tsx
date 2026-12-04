@@ -6,7 +6,9 @@ import { clampPlacement, rotateAnchor } from "@/lib/geo";
 import type { Frame, Pose } from "@/lib/types";
 
 /** Distance from the shape's top edge to the knob's center, in px. */
-const GAP = 22;
+const GAP = 24;
+/** The knob's radius, where the stem stops. */
+const KNOB_R = 7;
 /** Free rotation sticks to these within this many degrees; Shift snaps to 15°. */
 const DETENTS = [0, 90, 180, 270];
 const DETENT_DEG = 3;
@@ -43,7 +45,7 @@ interface RotateHandleProps {
   onTurn: (deg: number) => void;
   /** The turn is over; commit it. */
   onCommit: (deg: number) => void;
-  /** The part's ink. */
+  /** The part's outline color, for the stem and the ring. */
   color: string;
   label: string;
 }
@@ -114,7 +116,7 @@ export default function RotateHandle({
       const stem = stemRef.current;
       if (stem) {
         // From the edge to the knob's rim; pulled inside the shape, none.
-        const r1 = r - 10;
+        const r1 = r - KNOB_R;
         stem.style.opacity = r1 > edge + 3 ? "" : "0";
         stem.setAttribute("x1", String(c.x + dx * edge));
         stem.setAttribute("y1", String(c.y + dy * edge));
@@ -188,7 +190,7 @@ export default function RotateHandle({
   return (
     <>
       <svg className="pointer-events-none absolute inset-0 z-10 h-full w-full overflow-visible" aria-hidden>
-        <line ref={stemRef} stroke={color} strokeWidth={1} strokeLinecap="round" opacity={0.45} />
+        <line ref={stemRef} stroke={color} strokeWidth={1.5} />
       </svg>
       <button
         ref={knobRef}
@@ -209,14 +211,11 @@ export default function RotateHandle({
           turnTo(0);
           onCommit(0);
         }}
-        style={{ touchAction: "none" }}
-        className="absolute left-0 top-0 z-20 grid size-5 cursor-grab place-items-center rounded-full border border-black/[0.08] bg-white/95 text-foreground/55 shadow-[0_1px_2px_rgba(0,0,0,0.08)] outline-none transition-[color,scale] duration-150 ease-out-soft before:absolute before:-inset-2 hover:text-foreground/85 focus-visible:ring-2 focus-visible:ring-foreground/35 active:scale-95 active:cursor-grabbing motion-safe:animate-in motion-safe:fade-in"
-      >
-        <svg width="11" height="11" viewBox="0 0 256 256" fill="currentColor" aria-hidden>
-          {/* Phosphor arrow-clockwise (regular) */}
-          <path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z" />
-        </svg>
-      </button>
+        style={{ touchAction: "none", borderColor: color, "--knob": color } as React.CSSProperties}
+        // A plain ring on a stem, like a free-transform rotate handle: white
+        // with the part's outline color, tinted on hover.
+        className="absolute left-0 top-0 z-20 size-3.5 cursor-grab rounded-full border-[1.5px] bg-white outline-none transition-[background-color,scale] duration-150 ease-out-soft before:absolute before:-inset-3 before:rounded-full hover:scale-110 hover:bg-[color-mix(in_srgb,var(--knob)_16%,white)] focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:ring-offset-1 active:scale-95 active:cursor-grabbing motion-safe:animate-in motion-safe:fade-in"
+      />
     </>
   );
 }
