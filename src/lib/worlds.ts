@@ -1,8 +1,16 @@
 import type {
   ExpressionSpecification,
+  HeatmapLayerSpecification,
+  SourceSpecification,
   StyleSpecification,
 } from "maplibre-gl";
-import type { FeatureCollection, Point } from "geojson";
+import type {
+  FeatureCollection,
+  MultiLineString,
+  Point,
+  Polygon,
+  Position,
+} from "geojson";
 import type { GeocodeResult } from "@/app/api/geocode/route";
 import type { PlaceGeometry, WorldRef } from "./types";
 
@@ -48,6 +56,13 @@ export interface WorldData extends WorldMeta {
   lines: FeatureCollection;
   places: FeatureCollection<PlaceGeometry>;
   labels: FeatureCollection<Point>;
+  /** Only for worlds whose map stops on land somewhere (mountains, fog, an
+   *  invisible wall) instead of at the sea. `open`: bands around those
+   *  stretches of the land outline; `coast` / `openLines`: the outline split
+   *  into real coast and open edge, for the fades into mist. */
+  open?: FeatureCollection<Polygon>;
+  coast?: FeatureCollection<MultiLineString>;
+  openLines?: FeatureCollection<MultiLineString>;
 }
 
 interface WorldIndex {
@@ -242,6 +257,13 @@ export function loadedWorld(id: string): WorldData | undefined {
   return worldCache.get(id);
 }
 
+/** The zones (outer rings, lon/lat) where a loaded world's map stops on land
+ *  rather than at the sea, or undefined when it has none or isn't loaded. */
+export function worldOpenZones(worldId: string): Position[][] | undefined {
+  const zones = worldCache.get(worldId)?.open?.features;
+  return zones?.length ? zones.map((f) => f.geometry.coordinates[0]) : undefined;
+}
+
 export async function worldPlaceGeometry(
   worldId: string,
   placeId: string,
@@ -266,6 +288,9 @@ const FONT = {
 
 interface Palette {
   sea: string;
+  /** Background beyond a world's open edges: between land and sea, so it
+   *  claims neither. */
+  mist: string;
   land: string;
   lake: string;
   river: string;
@@ -284,6 +309,7 @@ interface Palette {
 const PALETTES: Record<string, Palette> = {
   voyager: {
     sea: "#b0d0d6",
+    mist: "#dfe6e6",
     land: "#fbf8f3",
     lake: "#b0d0d6",
     river: "#a5c9d0",
@@ -298,6 +324,7 @@ const PALETTES: Record<string, Palette> = {
   },
   positron: {
     sea: "#d4dadc",
+    mist: "#e6e9ea",
     land: "#fafaf8",
     lake: "#d4dadc",
     river: "#c5d0d4",
@@ -312,6 +339,7 @@ const PALETTES: Record<string, Palette> = {
   },
   "dark-matter": {
     sea: "#2c353c",
+    mist: "#1e2327",
     land: "#121212",
     lake: "#2c353c",
     river: "#3f5a6d",
@@ -332,6 +360,94 @@ const PALETTES: Record<string, Palette> = {
 function fitZoom(w: WorldMeta): number {
   const extentM = Math.max(w.extentKm[0], w.extentKm[1], 1) * 1000;
   return Math.log2((40_075_016 * 1000) / (512 * extentM));
+}
+
+/** How far the fades reach at the fit zoom, in px (the heatmap kernel radius;
+ *  the Gaussian is about spent by then). */
+const FADE_PX = 130;
+/** Spacing of the points strung along the outline, as a fraction of the
+ *  world's extent (~4 px at the fit zoom, well under the kernel's sigma). */
+const FADE_STEP = 0.004;
+
+/** Points every `step` degrees along each line. */
+function alongLines(lines: FeatureCollection<MultiLineString>, step: number) {
+  const features: FeatureCollection<Point>["features"] = [];
+  for (const f of lines.features)
+    for (const line of f.geometry.coordinates) {
+      let t = 0; // distance into the current segment of the next point
+      for (let i = 1; i < line.length; i++) {
+        const [ax, ay] = line[i - 1];
+        const [bx, by] = line[i];
+        const len = Math.hypot(bx - ax, by - ay);
+        for (; t <= len; t += step) {
+          const k = len ? t / len : 0;
+          features.push({
+            type: "Feature",
+            properties: {},
+            geometry: { type: "Point", coordinates: [ax + (bx - ax) * k, ay + (by - ay) * k] },
+          });
+        }
+        t -= len;
+      }
+    }
+  return { type: "FeatureCollection" as const, features };
+}
+
+const rgba = (hex: string, a: number) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+};
+
+/** Sea fading off real coasts and land fading off open edges, into the mist. */
+function fogLayers(
+  coast: FeatureCollection<MultiLineString>,
+  openLines: FeatureCollection<MultiLineString>,
+  bbox: WorldMeta["bbox"],
+  c: Palette,
+  z0: number,
+  zoom: (z: number) => number,
+): { sources: Record<string, SourceSpecification>; layers: HeatmapLayerSpecification[] } {
+  const [west, south, east, north] = bbox;
+  const step = FADE_STEP * Math.max(east - west, north - south);
+  // Fixed ground reach from 3 zooms out to 2.5 in (base-2 exponential), then
+  // fixed px so a close-up doesn't drown in fog.
+  const zA = zoom(z0 - 3);
+  const zB = Math.max(zA + 0.1, zoom(z0 + 2.5));
+  const radiusAt = (z: number) => FADE_PX * 2 ** (z - z0);
+  // A row of points spaced s px under a Gaussian of radius r (sigma r/3)
+  // sums to about r / 3s; intensity 3s/r puts the outline at density ~1.
+  // s scales with zoom; r only between zA and zB, so intensity makes up the
+  // difference outside that range.
+  const i0 = (3 * FADE_STEP * 1000) / FADE_PX;
+  const stops: number[] = [];
+  if (zA > 0) stops.push(0, i0 * 2 ** -zA);
+  stops.push(zA, i0, zB, i0);
+  if (zB < 24) stops.push(24, i0 * 2 ** (24 - zB));
+  const heat = (id: string, source: string, color: string): HeatmapLayerSpecification => ({
+    id,
+    type: "heatmap",
+    source,
+    paint: {
+      "heatmap-radius": ["interpolate", ["exponential", 2], ["zoom"], zA, radiusAt(zA), zB, radiusAt(zB)],
+      "heatmap-intensity": ["interpolate", ["exponential", 2], ["zoom"], ...stops] as ExpressionSpecification,
+      "heatmap-color": [
+        "interpolate",
+        ["linear"],
+        ["heatmap-density"],
+        0,
+        rgba(color, 0),
+        0.85,
+        rgba(color, 1),
+      ],
+    },
+  });
+  return {
+    sources: {
+      coastFade: { type: "geojson", data: alongLines(coast, step) },
+      openFade: { type: "geojson", data: alongLines(openLines, step) },
+    },
+    layers: [heat("coast-fade", "coastFade", c.sea), heat("open-fade", "openFade", c.land)],
+  };
 }
 
 export function worldStyle(w: WorldData, styleKey: string): StyleSpecification {
@@ -420,6 +536,23 @@ export function worldStyle(w: WorldData, styleKey: string): StyleSpecification {
     },
   ]);
 
+  // Where a world's map stops on land (Skyrim's mountains, RDR2's every edge)
+  // the background is a mist between land and sea, so it claims neither. Real
+  // coasts get a soft band of sea and open edges a soft band of land, drawn
+  // under the land fill so only their outer side shows, fading into the mist
+  // like a vignette. The bands are heatmaps of points strung along the
+  // outline: a Gaussian falloff with no line joins to streak on jagged coasts.
+  const fadeLayers =
+    w.open?.features.length && w.coast && w.openLines
+      ? fogLayers(w.coast, w.openLines, w.bbox, c, z0, zoom)
+      : null;
+  const open = !!fadeLayers;
+  // MapLibre composites a heatmap in the translucent pass with depth testing
+  // off, so it lands on top of every fill drawn in the opaque pass, whatever
+  // the layer order. Opacity a hair under 1 moves the land and lake fills to
+  // the translucent pass, where layer order holds; it looks identical.
+  const translucent = open ? { "fill-opacity": 0.999 } : {};
+
   return {
     version: 8,
     glyphs: GLYPHS,
@@ -429,11 +562,18 @@ export function worldStyle(w: WorldData, styleKey: string): StyleSpecification {
       lines: { type: "geojson", data: w.lines, tolerance: 0.4 },
       borders: { type: "geojson", data: w.places, tolerance: 0.4 },
       labels: { type: "geojson", data: w.labels },
+      ...fadeLayers?.sources,
     },
     layers: [
-      { id: "sea", type: "background", paint: { "background-color": c.sea } },
-      { id: "land", type: "fill", source: "land", paint: { "fill-color": c.land } },
-      { id: "lakes", type: "fill", source: "water", paint: { "fill-color": c.lake } },
+      { id: "sea", type: "background", paint: { "background-color": open ? c.mist : c.sea } },
+      ...(fadeLayers?.layers ?? []),
+      { id: "land", type: "fill", source: "land", paint: { "fill-color": c.land, ...translucent } },
+      {
+        id: "lakes",
+        type: "fill",
+        source: "water",
+        paint: { "fill-color": c.lake, ...translucent },
+      },
       {
         id: "rivers",
         type: "line",

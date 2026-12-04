@@ -13,7 +13,7 @@
 //
 // Usage: node scripts/build-worlds.mjs [id ...]   (default: every source file)
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { area } from "@turf/turf";
+import { area, booleanPointInPolygon, buffer, pointOnFeature } from "@turf/turf";
 
 const SRC = "data/worlds-src";
 const OUT = "public/data/worlds";
@@ -144,6 +144,131 @@ function convertLine(g, tol, round) {
 const fc = (features) => ({ type: "FeatureCollection", features });
 const km2 = (g) => area({ type: "Feature", geometry: g, properties: {} }) / 1e6;
 
+// ---------------------------------------------------------------------------
+// Open edges: where a world's map stops on land (mountains, fog, an invisible
+// wall) instead of meeting the sea. The app draws those stretches fading into
+// a neutral mist rather than claiming ocean beyond them, and dashes place
+// outlines that run along them. See "Open edges" in data/worlds-src/SPEC.md.
+
+/** Flag each segment of a ring (in shifted meters, frame centered on 0,0 with
+ *  half-sizes hw/hh) as open (1) or coast (0). */
+function classifyRing(ring, spec, hw, hh, ext) {
+  const n = ring.length - 1;
+  const flags = new Uint8Array(n);
+  if (spec) {
+    // Manual boxes, normalized to the land bbox, y down.
+    for (let i = 0; i < n; i++) {
+      const nx = ((ring[i][0] + ring[i + 1][0]) / 2 + hw) / (2 * hw);
+      const ny = (hh - (ring[i][1] + ring[i + 1][1]) / 2) / (2 * hh);
+      flags[i] = spec.some(([x0, y0, x1, y1]) => nx >= x0 && nx <= x1 && ny >= y0 && ny <= y1) ? 1 : 0;
+    }
+    return flags;
+  }
+  // Auto: straight, axis-parallel stretches lying on the land bbox, i.e. the
+  // source map's frame cutting through land. Coasts that merely touch the bbox
+  // wiggle; a frame cut is ruler-straight.
+  const near = ext * 0.01;
+  // Axis-parallel within 0.05% of the extent or 1% of the segment's length.
+  const straight = (d, len) => Math.abs(d) <= Math.max(ext * 0.0005, len * 0.01);
+  const sideOf = ([ax, ay], [bx, by]) => {
+    const len = Math.hypot(bx - ax, by - ay);
+    if (straight(ax - bx, len)) {
+      if (hw - ax < near && hw - bx < near) return 1; // east
+      if (ax + hw < near && bx + hw < near) return 2; // west
+    }
+    if (straight(ay - by, len)) {
+      if (hh - ay < near && hh - by < near) return 3; // north
+      if (ay + hh < near && by + hh < near) return 4; // south
+    }
+    return 0;
+  };
+  const on = new Uint8Array(n);
+  for (let i = 0; i < n; i++) on[i] = sideOf(ring[i], ring[i + 1]) ? 1 : 0;
+  // Keep runs (wrapping around the ring start) longer than 2% of the side.
+  const minRun = Math.min(hw, hh) * 2 * 0.02;
+  for (const [a, b] of runsOf(on, 1)) {
+    let len = 0;
+    for (let k = a; k < b; k++) len += segLen(ring, k % n);
+    if (len > minRun) for (let k = a; k < b; k++) flags[k % n] = 1;
+  }
+  return flags;
+}
+
+const segLen = (ring, i) => Math.hypot(ring[i + 1][0] - ring[i][0], ring[i + 1][1] - ring[i][1]);
+
+/** Maximal runs [start, end) of segments equal to `v`, as indices that may run
+ *  past n (wrap around the ring start). */
+function runsOf(flags, v) {
+  const n = flags.length;
+  if (flags.every((f) => f === v)) return [[0, n]];
+  // Start scanning just after a segment that isn't `v`.
+  let s = 0;
+  while (flags[s] === v) s++;
+  const runs = [];
+  for (let k = s + 1; k <= s + n; k++) {
+    if (flags[k % n] !== v) continue;
+    const a = k;
+    while (k <= s + n && flags[k % n] === v) k++;
+    runs.push([a, k]);
+  }
+  return runs;
+}
+
+/** Points of segments [a, b) of a ring (indices may wrap). */
+function runPoints(ring, a, b) {
+  const n = ring.length - 1;
+  const pts = [];
+  for (let k = a; k <= b; k++) pts.push(ring[k % n]);
+  return pts;
+}
+
+/** Split a polyline into pieces no longer than `max` meters. */
+function chunk(points, max) {
+  const out = [];
+  let cur = [points[0]];
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    const d = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    cur.push(points[i]);
+    len += d;
+    if (len >= max && i < points.length - 1) {
+      out.push(cur);
+      cur = [points[i]];
+      len = 0;
+    }
+  }
+  if (cur.length >= 2) out.push(cur);
+  return out;
+}
+
+/** Insert points so no edge of a ring is longer than `max` meters. */
+function densifyRing(ring, max) {
+  const out = [ring[0]];
+  for (let i = 1; i < ring.length; i++) {
+    const [ax, ay] = ring[i - 1];
+    const [bx, by] = ring[i];
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) / max);
+    for (let s = 1; s < steps; s++) out.push([ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps]);
+    out.push(ring[i]);
+  }
+  return out;
+}
+
+/** A band of half-width `half` meters around a polyline in planar meters, as
+ *  one outer ring (holes dropped). Turf buffers on the sphere, so the world is
+ *  scaled to ~1 km around 0,0, where the sphere is flat to well under a
+ *  millimeter, buffered there and scaled back. */
+function bandRing(points, half, extent) {
+  const k = 1000 / extent;
+  const s = k / 111_320; // meters → degrees at the equator, scaled by k
+  const line = { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: points.map(([x, y]) => [x * s, y * s]) } };
+  const b = buffer(line, half * k, { units: "meters", steps: 4 });
+  if (!b) return null;
+  const g = b.geometry;
+  const outer = g.type === "Polygon" ? g.coordinates[0] : g.coordinates.sort((p, q) => q[0].length - p[0].length)[0][0];
+  return outer.map(([x, y]) => [x / s, y / s]);
+}
+
 const index = { worlds: [], places: [] };
 
 for (const file of files) {
@@ -186,6 +311,55 @@ for (const file of files) {
   const lines = (w.lines ?? [])
     .map((f) => ({ type: "Feature", properties: { kind: f.properties?.kind ?? "road" }, geometry: convertLine(shift(f.geometry), tol, round) }))
     .filter((f) => f.geometry);
+
+  // Open edges (see the block above classifyRing). `openEdges` absent: auto;
+  // `[]`: none (islands); boxes: exactly those stretches.
+  const hw = (maxX - minX) / 2;
+  const hh = (maxY - minY) / 2;
+  const fog = { open: [], coast: [], openLines: [] };
+  let openLen = 0;
+  let outlineLen = 0;
+  if (!Array.isArray(w.openEdges) || w.openEdges.length) {
+    const unproj = (pts) => pts.map((pt) => round(unproject(pt)));
+    for (const f of w.land)
+      for (const p of polysOf(shift(f.geometry))) {
+        // Same simplification as the land layer, so the fades hug its edge.
+        const ring = simplifyRing(p[0], tol);
+        if (ringAreaM2(ring) < minArea) continue;
+        const flags = classifyRing(ring, w.openEdges, hw, hh, extent);
+        for (let i = 0; i < flags.length; i++) {
+          const d = segLen(ring, i);
+          outlineLen += d;
+          if (flags[i]) openLen += d;
+        }
+        for (const [v, out] of [[0, fog.coast], [1, fog.openLines]])
+          for (const [a, b] of runsOf(flags, v)) {
+            // ~2.5 px at the fit zoom; the fades reach ~130 px, so plenty.
+            const l = dp(runPoints(ring, a, b), extent * 0.0025);
+            if (l.length >= 2) out.push(unproj(l));
+          }
+        for (const [a, b] of runsOf(flags, 1))
+          for (const piece of chunk(dp(runPoints(ring, a, b), extent * 0.002), extent * 0.12)) {
+            const band = bandRing(piece, extent * 0.008, extent);
+            if (!band) continue;
+            const zone = densifyRing(dp(band, extent * 0.001), extent * 0.03);
+            fog.open.push({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [unproj(zone)] } });
+          }
+      }
+    if (fog.open.length) {
+      // With mist instead of sea behind the land, a land hole no water
+      // feature covers would read as fog. Draw those as lakes.
+      for (const f of land)
+        for (const p of polysOf(f.geometry))
+          for (const h of p.slice(1)) {
+            const pt = pointOnFeature({ type: "Polygon", coordinates: [h] });
+            if (!water.some((x) => booleanPointInPolygon(pt, x.geometry)))
+              water.push({ type: "Feature", properties: { name: "" }, geometry: { type: "Polygon", coordinates: [h] } });
+          }
+    }
+  }
+  const hasOpen = fog.open.length > 0;
+  const mls = (ls) => fc(ls.length ? [{ type: "Feature", properties: {}, geometry: { type: "MultiLineString", coordinates: ls } }] : []);
 
   // The world itself is a place too: every landmass as one shape.
   const worldGeom = {
@@ -258,12 +432,23 @@ for (const file of files) {
     extentKm: [Math.round((maxX - minX) / 100) / 10, Math.round((maxY - minY) / 100) / 10],
     landKm2: Math.round(km2(worldGeom) * 100) / 100,
   };
-  const out = { ...meta, land: fc(land), water: fc(water), lines: fc(lines), places: fc(places), labels: fc(labels) };
+  const out = {
+    ...meta,
+    land: fc(land),
+    water: fc(water),
+    lines: fc(lines),
+    places: fc(places),
+    labels: fc(labels),
+    ...(hasOpen ? { open: fc(fog.open), coast: mls(fog.coast), openLines: mls(fog.openLines) } : {}),
+  };
   const json = JSON.stringify(out);
   writeFileSync(`${OUT}/${w.id}.json`, json);
   index.worlds.push(meta);
+  const fogNote = hasOpen
+    ? `, open ${Math.round((openLen / outlineLen) * 100)}% of outline (${Array.isArray(w.openEdges) ? `${w.openEdges.length} boxes` : "auto"}), ${fog.open.length} zones, fog ${(JSON.stringify([fog.open, fog.coast, fog.openLines]).length / 1e3).toFixed(0)} kB`
+    : "";
   console.log(
-    `${w.id}: ${(json.length / 1e6).toFixed(2)} MB, land ${meta.landKm2} km², ${places.length} places, ${labels.length} labels, tol ${tol.toFixed(1)} m`,
+    `${w.id}: ${(json.length / 1e6).toFixed(2)} MB, land ${meta.landKm2} km², ${places.length} places, ${labels.length} labels, tol ${tol.toFixed(1)} m${fogNote}`,
   );
 }
 
