@@ -121,11 +121,20 @@ const KIND_WORD: Record<string, string> = {
   desert: "Desert",
 };
 
+/** "8.4 km²", "83 km²", "10 million km²": the size a world row leads with. */
+function landFigure(km2: number): string {
+  if (km2 < 10) return `${km2.toFixed(1)} km²`;
+  if (km2 < 1e6) return `${Math.round(km2).toLocaleString("en-US")} km²`;
+  return `${Math.round(km2 / 1e6)} million km²`;
+}
+
 function toResult({ place: p, world: w }: Searchable): GeocodeResult {
   const kindWord = KIND_WORD[p.k] ?? "Place";
+  // A world's row already carries its franchise in the badge, so the detail
+  // line gives its size instead.
   const where =
     p.k === "world"
-      ? w.franchise
+      ? `${landFigure(p.km2)} of land`
       : `${kindWord} in ${p.p && p.p !== w.name ? `${p.p}, ` : ""}${w.name}`;
   return {
     id: p.id,
@@ -193,6 +202,17 @@ export async function searchWorlds(
 export async function worldSuggestions(): Promise<GeocodeResult[]> {
   const { entries } = await loadIndex();
   return entries.filter((e) => e.place.k === "world").map(toResult);
+}
+
+/** The biggest places inside one world — what an "add another" field offers
+ *  when the side already holds a place from that world. */
+export async function placesIn(worldId: string, limit = 8): Promise<GeocodeResult[]> {
+  const { entries } = await loadIndex();
+  return entries
+    .filter((e) => e.world.id === worldId && e.place.k !== "world")
+    .sort((a, b) => b.place.km2 - a.place.km2)
+    .slice(0, limit)
+    .map(toResult);
 }
 
 const worldCache = new Map<string, WorldData>();

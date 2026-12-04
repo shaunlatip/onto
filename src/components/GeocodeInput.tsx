@@ -20,6 +20,8 @@ import type { PlaceGeometry, PlacePart } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
   loadedWorld,
+  loadWorld,
+  placesIn,
   prefetchWorldIndex,
   worldPlaceGeometry,
   worldSuggestions,
@@ -111,9 +113,10 @@ export default function GeocodeInput({
   const [selecting, setSelecting] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState(0);
-  // "Fictional worlds" suggestions: an empty field the user deliberately
-  // clicked into (or arrowed down in) — never on autofocus.
-  const [suggestOpen, setSuggestOpen] = useState(false);
+  // Suggestions for an empty field the user deliberately clicked into (or
+  // arrowed down in), never on the page's autofocus. An "add another" field
+  // opens with them, since pressing "+" was the deliberate act.
+  const [suggestOpen, setSuggestOpen] = useState(!!onCancel);
   const [suggestions, setSuggestions] = useState<GeocodeResult[]>([]);
 
   const q = query.trim();
@@ -181,14 +184,20 @@ export default function GeocodeInput({
     };
   }, [q, searching]);
 
+  // What an empty field suggests depends on the side: a free side offers the
+  // fictional worlds; a side holding a fictional place offers more of that
+  // world's places; a side of real places offers nothing (typing is faster).
+  const lockKey = worldLock?.key;
+  const suggestHeading = worldLock ? `Places in ${worldLock.name}` : "Fictional worlds";
   useEffect(() => {
-    if (!suggestOpen || suggestions.length) return;
+    if (!suggestOpen || suggestions.length || lockKey === "earth") return;
     let live = true;
-    void worldSuggestions().then((s) => live && setSuggestions(s));
+    const load = lockKey ? placesIn(lockKey) : worldSuggestions();
+    void load.then((s) => live && setSuggestions(s));
     return () => {
       live = false;
     };
-  }, [suggestOpen, suggestions.length]);
+  }, [suggestOpen, suggestions.length, lockKey]);
 
   // Close on outside click — but not when clicking inside the portalled menu.
   useEffect(() => {
@@ -297,14 +306,25 @@ export default function GeocodeInput({
     reset();
   }
 
+  // A world's map (26–185 KB) starts loading once the user points or arrows
+  // at it, not on click: the fetch overlaps the decision. Not for the row
+  // that's active by default, or every open would download a world.
+  function highlight(i: number) {
+    setActive(i);
+    const row = selectable[i];
+    if (row?.type === "result" && row.r.world) {
+      loadWorld(row.r.world.id).catch(() => {});
+    }
+  }
+
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open && !q) setSuggestOpen(true);
-      setActive((i) => Math.min(i + 1, selectable.length - 1));
+      highlight(Math.max(0, Math.min(active + 1, selectable.length - 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((i) => Math.max(i - 1, 0));
+      highlight(Math.max(active - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (selectable[active]) void choose(selectable[active], true);
@@ -398,7 +418,7 @@ export default function GeocodeInput({
           viewportProps={{
             id: listId,
             role: "listbox",
-            "aria-label": suggesting ? "Fictional worlds" : "Places",
+            "aria-label": suggesting ? suggestHeading : "Places",
           }}
         >
           {suggesting && (
@@ -406,7 +426,7 @@ export default function GeocodeInput({
               role="presentation"
               className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground"
             >
-              Fictional worlds
+              {suggestHeading}
             </div>
           )}
           {/* While a pick's boundary loads, one shimmer sweeps every
@@ -462,7 +482,7 @@ export default function GeocodeInput({
                   aria-busy={selecting === r.id || undefined}
                   title={r.label}
                   onMouseEnter={() =>
-                    can && !selecting && setActive(selectableIndex)
+                    can && !selecting && highlight(selectableIndex)
                   }
                   // Pressing an option must not blur the field: focus stays
                   // put through a pointer pick, then follows to the place.

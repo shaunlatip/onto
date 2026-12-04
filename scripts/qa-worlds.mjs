@@ -30,6 +30,9 @@ const check = (ok, label, detail = "") => {
   if (!ok) failures++;
 };
 const norm = (s) => s.replace(/\s+/g, " ").trim();
+// Whole-word franchise match: "GTA V" must not pick "GTA VI".
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const worldOption = (w) => new RegExp(`${esc(w.name)}.*${esc(w.franchiseShort)}(?!\\w)`);
 const settle = () =>
   page
     .waitForFunction(() => window.__ontoMapIdle === true, { timeout: 30_000 })
@@ -73,7 +76,7 @@ for (const w of worlds) {
   await target.click();
   const header = page.locator('[role="listbox"]', { hasText: "Fictional worlds" });
   check(await header.isVisible().catch(() => false) || (await header.waitFor({ timeout: 5000 }).then(() => true).catch(() => false)), "empty field suggests fictional worlds");
-  await pickFrom(target, "", w.franchiseShort);
+  await pickFrom(target, "", worldOption(w));
   await settle();
 
   const st = await mapState();
@@ -112,7 +115,7 @@ if (worlds.length) {
   const fields = page.locator('[data-composer] input[role="combobox"]');
   await pickFrom(fields.last(), "Florida", "Florida");
   await settle();
-  await pickFrom(fields.first(), "", w.franchiseShort);
+  await pickFrom(fields.first(), "", worldOption(w));
   await settle();
   const st = await mapState();
   check(!st.layers.includes("land") || st.layers.includes("water"), "real basemap under a fictional outline");
@@ -126,6 +129,7 @@ if (worlds.length) {
   await page.locator("button[data-add]").last().click();
   const add = page.locator('input[aria-label="Add another place"]');
   await add.click();
+  await add.pressSequentially(w.name, { delay: 25 });
   const blocked = page.locator('[role="option"][aria-disabled="true"]', { hasText: "Can't combine with real places" });
   check(await blocked.first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "cross-world add is blocked with a reason");
   await page.screenshot({ path: `${out}/cross-world-lock.png`, clip: { x: 300, y: 0, width: 840, height: 520 } });
