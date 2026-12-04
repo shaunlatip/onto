@@ -54,19 +54,24 @@ function ScrollBar({
     <ScrollAreaPrimitive.ScrollAreaScrollbar
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
+      // Only the thumb shows: no track, no border. A thin pill inset from the
+      // edge, a little wider and darker under the pointer.
       className={cn(
-        "flex touch-none p-px transition-colors select-none",
-        orientation === "vertical" &&
-          "h-full w-2.5 border-l border-l-transparent",
-        orientation === "horizontal" &&
-          "h-2.5 flex-col border-t border-t-transparent",
+        "group/bar flex touch-none bg-transparent select-none",
+        orientation === "vertical" && "h-full w-2.5 justify-center py-1.5",
+        orientation === "horizontal" && "h-2.5 flex-col justify-center px-1.5",
         className,
       )}
       {...props}
     >
       <ScrollAreaPrimitive.ScrollAreaThumb
         data-slot="scroll-area-thumb"
-        className="bg-border relative flex-1 rounded-full"
+        className={cn(
+          "relative rounded-full bg-foreground/20 transition-[background-color,width,height] duration-150 group-hover/bar:bg-foreground/35",
+          // the hit area stays the whole 10 px strip
+          "before:absolute before:top-1/2 before:left-1/2 before:size-full before:min-h-11 before:min-w-11 before:-translate-x-1/2 before:-translate-y-1/2",
+          orientation === "vertical" ? "!w-1 group-hover/bar:!w-1.5" : "!h-1 group-hover/bar:!h-1.5",
+        )}
       />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
