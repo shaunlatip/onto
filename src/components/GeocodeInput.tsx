@@ -25,7 +25,7 @@ import {
 import { clipSelectedGeometry, prefetchLandMask } from "@/lib/landmask";
 import { loadResort, prefetchSkiIndex, resortGeometry } from "@/lib/ski";
 import { detailThreshold, PREVIEW_THRESHOLD } from "@/lib/osm";
-import { geocode, type GeocodeResult } from "@/lib/nominatim";
+import { geocode, partOf, type GeocodeResult } from "@/lib/nominatim";
 import type { PlaceGeometry, PlacePart } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
@@ -33,7 +33,6 @@ import {
   loadWorld,
   placesIn,
   prefetchWorldIndex,
-  worldOpenZones,
   worldPlaceGeometry,
   worldSuggestions,
 } from "@/lib/worlds";
@@ -342,17 +341,7 @@ export default function GeocodeInput({
       setFailed(true);
       return;
     }
-    // Where the world's map stops on land, its outline is drawn dashed.
-    const open = r.world ? worldOpenZones(r.world.id) : undefined;
-    onSelect({
-      id: r.id,
-      label: r.label,
-      shortLabel: r.shortLabel,
-      geometry,
-      ...(r.world ? { world: r.world } : {}),
-      ...(open ? { open } : {}),
-      ...(r.ski ? { ski: r.ski.id } : {}),
-    });
+    onSelect(partOf(r, geometry));
     // The preview is on screen; swap in the detailed outline when it lands.
     // This field may have unmounted by then (the slot re-renders as a list),
     // so the update goes by id to whichever side still holds the place.

@@ -3,6 +3,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Glass } from "@/components/Glass";
+import { SENT_LABEL, useShareLink } from "@/lib/useShareLink";
 import { cn } from "@/lib/utils";
 
 /** Phosphor (regular) icons — one family, so the controls read as a set. */
@@ -18,6 +19,10 @@ const ICON = {
   map: "M228.92,49.69a8,8,0,0,0-6.86-1.45L160.93,63.52,99.58,32.84a8,8,0,0,0-5.52-.6l-64,16A8,8,0,0,0,24,56V200a8,8,0,0,0,9.94,7.76l61.13-15.28,61.35,30.68A8.15,8.15,0,0,0,160,224a8,8,0,0,0,1.94-.24l64-16A8,8,0,0,0,232,200V56A8,8,0,0,0,228.92,49.69ZM104,52.94l48,24V203.06l-48-24ZM40,62.25l48-12v127.5l-48,12Zm176,131.5-48,12V78.25l48-12Z",
   globe:
     "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm88,104a87.62,87.62,0,0,1-6.4,32.94l-44.7-27.49a15.92,15.92,0,0,0-6.24-2.23l-22.82-3.08a16.11,16.11,0,0,0-16,7.86h-8.72l-3.8-7.86a15.91,15.91,0,0,0-11-8.67l-8-1.73L96.14,104h16.71a16.06,16.06,0,0,0,7.73-2l12.25-6.76a16.62,16.62,0,0,0,3-2.14l26.91-24.34A15.93,15.93,0,0,0,166,49.1l-.36-.65A88.11,88.11,0,0,1,216,128ZM143.31,41.34,152,56.9,125.09,81.24,112.85,88H96.14a16,16,0,0,0-13.88,8l-8.73,15.23L63.38,84.19,74.32,58.32a87.87,87.87,0,0,1,69-17ZM40,128a87.53,87.53,0,0,1,8.54-37.8l11.34,30.27a16,16,0,0,0,11.62,10l21.43,4.61L96.74,143a16.09,16.09,0,0,0,14.4,9h1.48l-7.23,16.23a16,16,0,0,0,2.86,17.37l.14.14L128,205.94l-1.94,10A88.11,88.11,0,0,1,40,128Zm102.58,86.78,1.13-5.81a16.09,16.09,0,0,0-4-13.9,1.85,1.85,0,0,1-.14-.14L120,174.74,133.7,144l22.82,3.08,45.72,28.12A88.18,88.18,0,0,1,142.58,214.78Z",
+  share:
+    "M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z",
+  check:
+    "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
 } as const;
 
 function Icon({ d }: { d: string }) {
@@ -34,6 +39,9 @@ interface MapControlsProps {
   fictional: boolean;
   projection: "globe" | "mercator";
   onToggleProjection: () => void;
+  /** Makes a link to the comparison; null (no share button) until both
+   *  places are set. */
+  shareUrl: (() => string) | null;
 }
 
 /** Desktop-only map chrome (bottom-right). On mobile these actions fold into the
@@ -43,8 +51,10 @@ export default function MapControls({
   fictional,
   projection,
   onToggleProjection,
+  shareUrl,
 }: MapControlsProps) {
   const [isFull, setIsFull] = useState(false);
+  const { share, sent, done } = useShareLink(shareUrl);
   useEffect(() => {
     const onChange = () => setIsFull(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onChange);
@@ -67,6 +77,37 @@ export default function MapControls({
 
   return (
     <div className="pointer-events-auto absolute bottom-6 right-6 z-30 hidden flex-col gap-2.5 sm:flex">
+      {/* Share: only while a comparison is on screen. The link is made on
+          click; the confirmation sits to the button's left. */}
+      {shareUrl && (
+        <div className="relative duration-200 ease-out-soft motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95">
+          <Glass className="flex flex-col rounded-xl">
+            <button
+              type="button"
+              onClick={share}
+              aria-label="Share link to this comparison"
+              title="Share link"
+              className={cn(btn, "rounded-xl")}
+            >
+              <Icon d={done ? ICON.check : ICON.share} />
+            </button>
+          </Glass>
+          {sent && (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute right-full top-1/2 mr-2.5 -translate-y-1/2 duration-150 ease-out-soft animate-in fade-in slide-in-from-right-1"
+            >
+              <Glass className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-medium text-foreground/85">
+                {SENT_LABEL[sent]}
+              </Glass>
+            </div>
+          )}
+        </div>
+      )}
+      <span role="status" className="sr-only">
+        {sent ? SENT_LABEL[sent] : ""}
+      </span>
+
       {!fictional && (
       <Glass className="flex flex-col rounded-xl divide-y divide-foreground/[0.08]">
         <button

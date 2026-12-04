@@ -47,6 +47,10 @@ export interface PlacePart {
   open?: Position[][];
   /** Ski resorts: the resort's id in the ski dataset (runs, lifts, stats). */
   ski?: string;
+  /** Live OSM places: the OSM ref ("R52411") and bounding-box diagonal in
+   *  degrees, enough for a shared link to fetch the same outline again. */
+  osm?: string;
+  diag?: number;
 }
 
 /** Most places a single slot can combine ("Miami-Dade County, Monroe County…"). */

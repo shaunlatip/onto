@@ -7,6 +7,7 @@ import { ReadoutContent } from "@/components/Readout";
 import { useGlass } from "@/components/GlassConfig";
 import type { ReadoutColors } from "@/components/Readout";
 import type { Readout as ReadoutData } from "@/lib/geo";
+import { SENT_LABEL, useShareLink } from "@/lib/useShareLink";
 import { cn } from "@/lib/utils";
 
 /** Phosphor (regular) icons — one family, so the menu reads as a set. */
@@ -27,6 +28,10 @@ const ICON = {
   kebab:
     "M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm-12-52a12,12,0,1,0-12-12A12,12,0,0,0,128,76Zm0,104a12,12,0,1,0,12,12A12,12,0,0,0,128,180Z",
   // sliders-horizontal — the "Onto" customization entry
+  share:
+    "M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z",
+  check:
+    "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
   onto: "M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z",
 } as const;
 
@@ -49,6 +54,9 @@ interface BottomBarProps {
   resetLabel: string;
   readout: ReadoutData | null;
   readoutColors: ReadoutColors;
+  /** Makes a link to the comparison; null (no share row) until both places
+   *  are set. */
+  shareUrl: (() => string) | null;
 }
 
 /** Mobile-only. One glass pill at the bottom-center that fuses the comparison
@@ -65,8 +73,10 @@ export default function BottomBar({
   resetLabel,
   readout,
   readoutColors,
+  shareUrl,
 }: BottomBarProps) {
   const { setOpen } = useGlass();
+  const { share, sent, done } = useShareLink(shareUrl);
   const [isFull, setIsFull] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -123,16 +133,32 @@ export default function BottomBar({
           : "bottom-4 right-4",
       )}
     >
+      <span role="status" className="sr-only">
+        {sent ? SENT_LABEL[sent] : ""}
+      </span>
       {menuOpen && (
         <div className="absolute bottom-full right-0 mb-2.5 duration-150 animate-in fade-in slide-in-from-bottom-1">
           <Glass className="flex min-w-[11rem] flex-col rounded-2xl divide-y divide-foreground/[0.08]">
+            {shareUrl && (
+              <button
+                type="button"
+                onClick={share}
+                className={cn(row, "rounded-t-2xl")}
+              >
+                <Icon
+                  d={done ? ICON.check : ICON.share}
+                  size={17}
+                />
+                {sent ? SENT_LABEL[sent] : "Share link"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setOpen(true);
                 setMenuOpen(false);
               }}
-              className={cn(row, "rounded-t-2xl")}
+              className={cn(row, !shareUrl && "rounded-t-2xl")}
             >
               <Icon d={ICON.onto} size={17} />
               Onto

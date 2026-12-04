@@ -1,22 +1,40 @@
 import type { MultiPolygon, Polygon } from "geojson";
 
+/** A place's detailed outline and, from the same lookup, its names. */
+export interface Boundary {
+  geometry: Polygon | MultiPolygon;
+  /** "Boston" */
+  name?: string;
+  /** "Boston, Suffolk County, Massachusetts, United States" */
+  label?: string;
+}
+
 /** Detailed boundaries, fetched once per place per session. The promise is
  *  memoized so a prefetch (hover / arrow) and the pick share one request. */
-const pending = new Map<string, Promise<Polygon | MultiPolygon | null>>();
+const pending = new Map<string, Promise<Boundary | null>>();
 const MAX = 40;
 
 export function fetchBoundary(
   osm: string,
   diag: number,
 ): Promise<Polygon | MultiPolygon | null> {
+  return fetchBoundaryWithNames(osm, diag).then((b) => b?.geometry ?? null);
+}
+
+export function fetchBoundaryWithNames(
+  osm: string,
+  diag: number,
+): Promise<Boundary | null> {
   const key = `${osm}|${diag.toPrecision(2)}`;
   const hit = pending.get(key);
   if (hit) return hit;
   // URLSearchParams escapes the "+" in "3.7e+2", which would otherwise arrive as a space.
-  const q = new URLSearchParams({ osm, d: diag.toPrecision(2) });
+  const q = new URLSearchParams({ osm, d: diag.toPrecision(2), v: "2" });
   const p = fetch(`/api/boundary?${q}`)
     .then((r) => (r.ok ? r.json() : null))
-    .then((j: { geometry?: Polygon | MultiPolygon } | null) => j?.geometry ?? null)
+    .then((j: Partial<Boundary> | null) =>
+      j?.geometry ? { ...j, geometry: j.geometry } : null,
+    )
     .catch(() => null);
   // A failed fetch shouldn't stick: the next pick tries again.
   void p.then((g) => {

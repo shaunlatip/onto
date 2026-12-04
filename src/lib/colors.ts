@@ -62,6 +62,15 @@ export class ColorAssigner {
     });
   }
 
+  /** Give places their palette index up front (a shared link's colors), so
+   *  the next `assign` keeps them. */
+  seed(indexById: Record<string, number>) {
+    for (const [id, idx] of Object.entries(indexById)) {
+      this.byId.set(id, idx);
+      this.next = Math.max(this.next, idx + 1);
+    }
+  }
+
   private freeFrom(start: number, used: Set<number>): number {
     for (let k = 0; k < PALETTE.length; k++) {
       const idx = (start + k) % PALETTE.length;

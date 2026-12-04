@@ -146,6 +146,12 @@ function toResult(e: IndexEntry): GeocodeResult {
   };
 }
 
+/** One resort's search result by its dataset id, for a shared link. */
+export async function skiResultById(id: string): Promise<GeocodeResult | undefined> {
+  const e = (await loadIndex()).find((x) => x.id === id);
+  return e && toResult(e);
+}
+
 /** The resort's outline for the overlay. */
 export async function resortGeometry(id: string): Promise<PlaceGeometry | null> {
   return (await loadResort(id))?.boundary ?? null;

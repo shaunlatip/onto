@@ -41,6 +41,11 @@ async function load(): Promise<RegionResult[]> {
   return promise;
 }
 
+/** One region by its result id ("region-Bay Area"), for a shared link. */
+export async function regionById(id: string): Promise<GeocodeResult | undefined> {
+  return (await load()).find((r) => r.id === id);
+}
+
 export async function searchRegions(
   query: string,
   limit = 3,

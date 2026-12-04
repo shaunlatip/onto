@@ -219,6 +219,13 @@ export async function worldSuggestions(): Promise<GeocodeResult[]> {
   return entries.filter((e) => e.place.k === "world").map(toResult);
 }
 
+/** One fictional place by its id ("got-known-world/westeros"), for a shared
+ *  link. */
+export async function worldResultById(id: string): Promise<GeocodeResult | undefined> {
+  const e = (await loadIndex()).entries.find((x) => x.place.id === id);
+  return e && toResult(e);
+}
+
 /** The biggest places inside one world — what an "add another" field offers
  *  when the side already holds a place from that world. */
 export async function placesIn(worldId: string, limit = 8): Promise<GeocodeResult[]> {
