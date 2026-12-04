@@ -22,6 +22,9 @@ export interface GeocodeResult {
   geometry: Polygon | MultiPolygon | null;
   /** Whether selection should clip this Nominatim boundary to land. */
   needsLandClip: boolean;
+  /** Set for places in a fictional world. Their geometry loads with the world
+   *  on pick, so `geometry` is null in search results. */
+  world?: { id: string; name: string; franchiseShort: string };
 }
 
 // Nominatim's policy requires identifying contact info and blocks fake/example

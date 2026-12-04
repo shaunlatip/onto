@@ -8,12 +8,38 @@ export type PlaceGeometry = Polygon | MultiPolygon;
  *  once on select so dragging is one rotation per vertex, no Turf. */
 export type LocalRings = Float64Array[][];
 
+/** Which fictional world a place belongs to. Absent = the real Earth. */
+export interface WorldRef {
+  id: string;
+  /** "Leonida" */
+  name: string;
+  /** "GTA VI" */
+  franchiseShort: string;
+}
+
+/** One picked place, before it's combined with others in the same slot. The
+ *  geometry is final (already land-clipped), not yet cleaned or smoothed. */
+export interface PlacePart {
+  id: string;
+  label: string;
+  shortLabel: string;
+  geometry: PlaceGeometry;
+  world?: WorldRef;
+}
+
+/** Most places a single slot can combine ("Miami-Dade County, Monroe County…"). */
+export const MAX_PARTS = 5;
+
 export interface Place {
   id: string;
   /** Full disambiguated name, e.g. "Boston, Massachusetts, United States". */
   label: string;
   /** Short name for the sentence + readout, e.g. "Boston". */
   shortLabel: string;
+  /** The picks this place is made of — one, or up to MAX_PARTS combined. */
+  parts: PlacePart[];
+  /** Set when the place is in a fictional world. */
+  world?: WorldRef;
   /** [lon, lat] centroid of the real-world geometry. */
   center: [number, number];
   /** Geodesic ("true") area in square kilometers. */
@@ -21,6 +47,8 @@ export interface Place {
   /** True east-west and north-south extent of the bounding box, in km. */
   widthKm: number;
   heightKm: number;
+  /** Longest straight-line span across the outline (great-circle), in km. */
+  lengthKm: number;
   /** Original geometry at its real-world location (used for the static target Y). */
   feature: Feature<PlaceGeometry>;
   /** Outline in its centroid's frame, for fast overlay placement (the moving X). */

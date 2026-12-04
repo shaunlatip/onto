@@ -13,16 +13,19 @@ import SettingsSheet from "@/components/SettingsSheet";
 import SpaceField from "@/components/SpaceField";
 import { backgroundClassName } from "@/lib/background";
 import { ColorAssigner, PALETTE, type SpanColor } from "@/lib/colors";
-import { mapStyleUrl } from "@/lib/map";
+import { FIT_MAX_ZOOM, mapStyleUrl } from "@/lib/map";
 import {
+  buildFromParts,
   featureBounds,
   placeOverlay,
   readout,
   unionBounds,
   type Bounds,
 } from "@/lib/geo";
-import type { Place } from "@/lib/types";
+import type { Place, PlacePart } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { loadedWorld, worldAttribution, worldStyle } from "@/lib/worlds";
+import { WorldCredits } from "@/components/AttributionLine";
 
 const SpanMap = dynamic(() => import("@/components/SpanMap"), { ssr: false });
 
@@ -80,26 +83,54 @@ function HomeInner() {
     setResetKey((k) => k + 1);
   }
 
-  // Any new selection re-centers the familiar place (X) onto the new place (Y),
-  // and assigns/keeps that place's session color.
-  function selectReference(p: Place) {
-    setReference(p);
-    setReferenceColor(assigner.colorFor(p.id));
-    setPlacement((target ?? p).center);
+  // A side's color follows its first pick, so adding places to it keeps it.
+  const colorOf = (p: Place) => assigner.colorFor(p.parts[0].id);
+
+  // Fictional places default to the flat map: their worlds are drawn as 2D
+  // maps, and a globe of a game map means nothing. (A fictional target forces
+  // flat below; a fictional outline over a real place can still be toggled.)
+  function flatIfFictional(p: Place) {
+    if (p.world) setProjection("mercator");
   }
-  function selectTarget(p: Place) {
+
+  // Any new selection re-centers the familiar place (X) onto the new place (Y),
+  // and assigns/keeps that side's session color.
+  function selectReference(parts: PlacePart[]) {
+    if (!parts.length) return;
+    const p = buildFromParts(parts);
+    setReference(p);
+    setReferenceColor(colorOf(p));
+    setPlacement((target ?? p).center);
+    flatIfFictional(p);
+  }
+  function selectTarget(parts: PlacePart[]) {
+    if (!parts.length) return;
+    const p = buildFromParts(parts);
     setTarget(p);
-    setTargetColor(assigner.colorFor(p.id));
+    setTargetColor(colorOf(p));
     setPlacement(p.center);
+    flatIfFictional(p);
   }
   function swap() {
     if (!reference || !target) return;
     setReference(target);
     setTarget(reference);
-    setReferenceColor(assigner.colorFor(target.id));
-    setTargetColor(assigner.colorFor(reference.id));
+    setReferenceColor(colorOf(target));
+    setTargetColor(colorOf(reference));
     setPlacement(reference.center);
   }
+
+  // The map on screen: the target's world, or with no target the familiar
+  // place's (so a lone fictional pick shows its own map, not open ocean at
+  // 0°, 0°). Every pick downloads its world first, so it's in the cache.
+  const worldId = target ? target.world?.id : reference?.world?.id;
+  const world = worldId ? (loadedWorld(worldId) ?? null) : null;
+  const mapStyle = useMemo(
+    () => (world ? worldStyle(world, styleKey) : mapStyleUrl(styleKey)),
+    [world, styleKey],
+  );
+  const credits = useMemo(() => (world ? worldAttribution(world) : []), [world]);
+  const shownProjection = world ? "mercator" : projection;
 
   const referenceFeature = useMemo(
     () => (reference && placement ? placeOverlay(reference, placement) : null),
@@ -127,12 +158,16 @@ function HomeInner() {
   const resetLabel = anyPlace ? "Reset" : "Reset view";
 
   return (
+    <WorldCredits.Provider value={credits}>
     <main
       className={`relative h-dvh w-full overflow-hidden ${backgroundClassName(bgKey)}`}
     >
       {bgKey === "space" && <SpaceField />}
       <SpanMap
-        mapStyleUrl={mapStyleUrl(styleKey)}
+        mapStyle={mapStyle}
+        fictional={!!world}
+        // Game maps are a few km across; let a district fill the screen.
+        fitMaxZoom={world ? 17 : FIT_MAX_ZOOM}
         targetFeature={targetFeature}
         targetColor={targetColor}
         referenceFeature={referenceFeature}
@@ -142,7 +177,7 @@ function HomeInner() {
         onDrag={setPlacement}
         fitBounds={fitBounds}
         fitKey={fitKey}
-        projection={projection}
+        projection={shownProjection}
         onToggleProjection={() =>
           setProjection((p) => (p === "globe" ? "mercator" : "globe"))
         }
@@ -225,7 +260,7 @@ function HomeInner() {
 
       {/* Composer: top-center. Desktop keeps the original size; mobile scales
           down (see PlaceComposer + the padding below). */}
-      <div className="absolute left-1/2 top-4 z-30 max-w-[calc(100vw-2rem)] -translate-x-1/2">
+      <div className="absolute left-1/2 top-4 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 sm:max-w-[min(52rem,calc(100vw-15rem))]">
         <Glass
           clip={false}
           className="span-elastic group rounded-[1.75rem] px-4 py-3 sm:px-6 sm:py-3.5"
@@ -262,5 +297,6 @@ function HomeInner() {
         </div>
       )}
     </main>
+    </WorldCredits.Provider>
   );
 }

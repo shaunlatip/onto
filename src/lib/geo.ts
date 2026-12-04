@@ -1,11 +1,11 @@
-import { area, bbox, centroid } from "@turf/turf";
+import { area, bbox, centroid, featureCollection, union } from "@turf/turf";
 import type {
   Feature,
   MultiPolygon,
   Polygon,
   Position,
 } from "geojson";
-import type { LocalRings, Place, PlaceGeometry } from "./types";
+import type { LocalRings, Place, PlaceGeometry, PlacePart } from "./types";
 import { smoothGeometry } from "./smooth.mjs";
 import { cleanShape } from "./shape.mjs";
 
@@ -95,22 +95,118 @@ function latRangeOf(local: LocalRings, originLat: number): [number, number] {
   return [south, north];
 }
 
-/** Compute everything we need about a place once, at selection time:
- *  true area, centroid, and the outline in the centroid's frame. */
-export function buildPlace(
-  raw: Feature<PlaceGeometry>,
-  meta: { id: string; label: string; shortLabel: string },
-): Place {
+/** Mean Earth radius Turf measures with — fictional worlds are laid on the
+ *  same sphere (scripts/build-worlds.mjs), so every length agrees. */
+const EARTH_RADIUS_KM = 6371.0088;
+
+/** Convex hull (monotone chain) of 2D points, returned as indices. */
+function hullIndices(xs: number[], ys: number[]): number[] {
+  const idx = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b] || ys[a] - ys[b]);
+  const cross = (o: number, a: number, b: number) =>
+    (xs[a] - xs[o]) * (ys[b] - ys[o]) - (ys[a] - ys[o]) * (xs[b] - xs[o]);
+  const lower: number[] = [];
+  for (const i of idx) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], i) <= 0)
+      lower.pop();
+    lower.push(i);
+  }
+  const upper: number[] = [];
+  for (let k = idx.length - 1; k >= 0; k--) {
+    const i = idx[k];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], i) <= 0)
+      upper.pop();
+    upper.push(i);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/** Longest great-circle span between two points of the outline, in km — the
+ *  "how long is it" number ("Miami to Key West"). The farthest pair is always
+ *  on the hull; the hull is taken in the gnomonic view from the centroid,
+ *  where great circles are straight lines, so it's the hull on the sphere. */
+function longestSpanKm(local: LocalRings): number {
+  const px: number[] = [];
+  const py: number[] = [];
+  const vs: number[] = [];
+  let gnomonic = true;
+  for (const poly of local)
+    for (const ring of poly)
+      for (let i = 0; i < ring.length; i += 3) {
+        if (ring[i] <= 0.05) gnomonic = false;
+        vs.push(ring[i], ring[i + 1], ring[i + 2]);
+      }
+  for (let i = 0; i < vs.length; i += 3) {
+    // Past ~87° from the centroid the gnomonic view blows up; the plain
+    // tangent-plane coordinates are a fine fallback for such huge places.
+    const x = gnomonic ? vs[i] : 1;
+    px.push(vs[i + 1] / x);
+    py.push(vs[i + 2] / x);
+  }
+  let hull = hullIndices(px, py);
+  if (hull.length > 1500) {
+    const step = Math.ceil(hull.length / 1500);
+    hull = hull.filter((_, i) => i % step === 0);
+  }
+  let minDot = 1;
+  for (let a = 0; a < hull.length; a++) {
+    const i = hull[a] * 3;
+    for (let b = a + 1; b < hull.length; b++) {
+      const j = hull[b] * 3;
+      const dot = vs[i] * vs[j] + vs[i + 1] * vs[j + 1] + vs[i + 2] * vs[j + 2];
+      if (dot < minDot) minDot = dot;
+    }
+  }
+  return Math.acos(Math.max(-1, Math.min(1, minDot))) * EARTH_RADIUS_KM;
+}
+
+/** "Miami-Dade County and Monroe County", "A, B and C". */
+export function listLabel(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** Union of the parts' cleaned shapes. Falls back to plain concatenation if
+ *  the polygon clipper chokes, which still draws and measures right unless
+ *  parts overlap. */
+function combine(geoms: PlaceGeometry[]): PlaceGeometry {
+  if (geoms.length === 1) return geoms[0];
+  try {
+    const u = union(
+      featureCollection(geoms.map((g) => ({ type: "Feature", geometry: g, properties: {} }) as Feature<PlaceGeometry>)),
+    );
+    if (u) return u.geometry as PlaceGeometry;
+  } catch {
+    /* fall through */
+  }
+  return {
+    type: "MultiPolygon",
+    coordinates: geoms.flatMap((g) => toMultiPolygonCoords(g)),
+  };
+}
+
+/** Compute everything we need about a place once, at selection time: true
+ *  area, centroid, spans, and the outline in the centroid's frame. Several
+ *  parts become one place: each is cleaned on its own (so one county's
+ *  exclave rule can't drop the other county), then they're unioned. */
+export function buildFromParts(parts: PlacePart[]): Place {
+  const world = parts[0].world;
+  const cleaned = parts.map(
+    (p) => cleanShape(p.geometry, { keepFringe: !!p.world }) as PlaceGeometry,
+  );
   // base = clipped/simplified outline; area is measured here, BEFORE smoothing,
   // so Chaikin's tiny corner-cutting shrink never skews the reported size.
-  const baseGeom = cleanShape(raw.geometry) as PlaceGeometry;
-  const base: Feature<PlaceGeometry> = { ...raw, geometry: baseGeom };
+  const baseGeom = combine(cleaned);
+  const base: Feature<PlaceGeometry> = { type: "Feature", geometry: baseGeom, properties: {} };
   const trueAreaKm2 = area(base) / 1_000_000;
   const smoothed = smoothGeometry(baseGeom) as PlaceGeometry;
   // Centroid before densify(): it averages vertices, and the extra collinear
   // ones would drag it toward long straight borders.
   const c = centroid(smoothed).geometry.coordinates as [number, number];
-  const feature: Feature<PlaceGeometry> = { ...raw, geometry: densify(smoothed) };
+  const feature: Feature<PlaceGeometry> = {
+    type: "Feature",
+    geometry: densify(smoothed),
+    properties: {},
+  };
 
   const b = bbox(feature);
   const midLat = (b[1] + b[3]) / 2;
@@ -120,17 +216,28 @@ export function buildPlace(
   const local = toLocal(feature.geometry, c);
 
   return {
-    id: meta.id,
-    label: meta.label,
-    shortLabel: meta.shortLabel,
+    id: parts.map((p) => p.id).join("+"),
+    label: parts.map((p) => p.label).join(" + "),
+    shortLabel: listLabel(parts.map((p) => p.shortLabel)),
+    parts,
+    ...(world ? { world } : {}),
     center: c,
     trueAreaKm2,
     widthKm,
     heightKm,
+    lengthKm: longestSpanKm(local),
     feature,
     local,
     latRange: latRangeOf(local, c[1]),
   };
+}
+
+/** Single-part convenience (curated fixtures, QA scripts). */
+export function buildPlace(
+  raw: Feature<PlaceGeometry>,
+  meta: { id: string; label: string; shortLabel: string },
+): Place {
+  return buildFromParts([{ ...meta, geometry: raw.geometry }]);
 }
 
 /** Where X's centroid actually lands for a requested `target`: latitude held
@@ -252,6 +359,9 @@ export function formatArea(km2: number, unit: AreaUnit): string {
 }
 
 export function formatMultiple(n: number): string {
+  // "0.01×" says little; "1/143 the size of" says it plainly. Fictional
+  // continents next to real countries make tiny ratios common.
+  if (n > 0 && n < 0.1) return `1/${areaFmt.format(Math.round(1 / n))}`;
   if (n >= 100) return `${areaFmt.format(Math.round(n))}×`;
   if (n >= 10) return `${n.toFixed(0)}×`;
   return `${n.toFixed(n < 2 ? 2 : 1)}×`;
@@ -265,22 +375,26 @@ export interface MeasurePair {
 }
 
 export interface Readout {
-  newName: string;
-  familiarName: string;
+  /** Short names of the parts on each side (one, or a combined list). */
+  newNames: string[];
+  familiarNames: string[];
   /** km² */
   size: MeasurePair;
+  /** km (longest straight-line span) */
+  length: MeasurePair;
   /** km (east-west extent) */
   width: MeasurePair;
   /** km (north-south extent) */
   height: MeasurePair;
 }
 
-/** Raw measures for both places; the component picks size/width/height + unit. */
+/** Raw measures for both places; the component picks the metric + unit. */
 export function readout(reference: Place, target: Place): Readout {
   return {
-    newName: target.shortLabel,
-    familiarName: reference.shortLabel,
+    newNames: target.parts.map((p) => p.shortLabel),
+    familiarNames: reference.parts.map((p) => p.shortLabel),
     size: { familiar: reference.trueAreaKm2, new: target.trueAreaKm2 },
+    length: { familiar: reference.lengthKm, new: target.lengthKm },
     width: { familiar: reference.widthKm, new: target.widthKm },
     height: { familiar: reference.heightKm, new: target.heightKm },
   };

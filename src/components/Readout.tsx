@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Glass } from "@/components/Glass";
 import MorphText from "@/components/MorphText";
-import { takesThe } from "@/lib/article";
+import { splitThe, takesThe } from "@/lib/article";
 import type { SpanColor } from "@/lib/colors";
 import {
   formatMultiple,
@@ -14,8 +14,53 @@ import { cn } from "@/lib/utils";
 
 const KM2_PER_MI2 = 2.589988;
 const KM_PER_MI = 1.609344;
-const METRICS = ["size", "width", "height"] as const;
+const METRICS = ["size", "length", "width", "height"] as const;
 type Metric = (typeof METRICS)[number];
+
+/** Past this many names a side reads "A, B and 3 others" — the composer above
+ *  already lists every one. */
+const MAX_LISTED = 3;
+
+/** One side's names, in its color, as running English: "the Bay Area",
+ *  "Miami-Dade County and Monroe County", "A, B and 3 others". */
+function NameList({
+  names,
+  color,
+  capitalize,
+}: {
+  names: string[];
+  color: SpanColor;
+  capitalize?: boolean;
+}) {
+  const shown = names.length > MAX_LISTED ? names.slice(0, MAX_LISTED - 1) : names;
+  const others = names.length - shown.length;
+  const items = shown.map((full, i) => {
+    // A name with its own "The" ("The North") reads "the North" mid-sentence.
+    const { the, rest: n } = splitThe(full);
+    const article =
+      the || takesThe(n) ? (capitalize && i === 0 ? "The " : "the ") : "";
+    let sep = ", ";
+    if (i === 0) sep = "";
+    else if (i === shown.length - 1 && !others) sep = " and ";
+    return (
+      <span key={`${i}-${n}`}>
+        {sep}
+        {article}
+        <MorphText
+          text={n}
+          className="font-semibold transition-colors duration-300"
+          style={{ color: color.ink }}
+        />
+      </span>
+    );
+  });
+  return (
+    <>
+      {items}
+      {others > 0 && ` and ${others} others`}
+    </>
+  );
+}
 
 function fmtNum(km: number, isArea: boolean, unit: AreaUnit): string {
   const v = unit === "km" ? km : km / (isArea ? KM2_PER_MI2 : KM_PER_MI);
@@ -79,13 +124,8 @@ export function ReadoutContent({
 
   const claim = (
     <>
-      {takesThe(data.familiarName) && "The "}
-      <MorphText
-        text={data.familiarName}
-        className="font-semibold transition-colors duration-300"
-        style={{ color: referenceColor.ink }}
-      />{" "}
-      is{" "}
+      <NameList names={data.familiarNames} color={referenceColor} capitalize />{" "}
+      {data.familiarNames.length > 1 ? "are" : "is"}{" "}
       {sameSize ? (
         <>about the same {metricBtn} as</>
       ) : (
@@ -94,12 +134,7 @@ export function ReadoutContent({
           the {metricBtn} of
         </>
       )}{" "}
-      {takesThe(data.newName) && "the "}
-      <MorphText
-        text={data.newName}
-        className="font-semibold transition-colors duration-300"
-        style={{ color: targetColor.ink }}
-      />
+      <NameList names={data.newNames} color={targetColor} />
     </>
   );
   const figures = (

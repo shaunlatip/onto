@@ -40,6 +40,8 @@ function Icon({ d, size = 18 }: { d: string; size?: number }) {
 
 interface BottomBarProps {
   mapRef: RefObject<MapRef | null>;
+  /** Fictional maps are flat only, so the globe toggle steps aside. */
+  fictional: boolean;
   projection: "globe" | "mercator";
   onToggleProjection: () => void;
   onReset: () => void;
@@ -56,6 +58,7 @@ interface BottomBarProps {
  *  original centered readout card + bottom-right MapControls instead. */
 export default function BottomBar({
   mapRef,
+  fictional,
   projection,
   onToggleProjection,
   onReset,
@@ -135,6 +138,7 @@ export default function BottomBar({
               <Icon d={ICON.onto} size={17} />
               Onto
             </button>
+            {!fictional && (
             <button
               type="button"
               onClick={() => {
@@ -146,6 +150,7 @@ export default function BottomBar({
               <Icon d={isGlobe ? ICON.map : ICON.globe} size={17} />
               {isGlobe ? "Flat map" : "Globe"}
             </button>
+            )}
             <button type="button" onClick={() => zoomBy(1)} className={row}>
               <Icon d={ICON.zoomIn} size={17} />
               Zoom in

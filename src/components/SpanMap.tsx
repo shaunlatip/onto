@@ -8,12 +8,11 @@ import Map, {
   type MapLayerTouchEvent,
   type MapRef,
 } from "react-map-gl/maplibre";
-import type { GeoJSONSource } from "maplibre-gl";
+import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
 import type { Feature } from "geojson";
 import {
   ACCENTS,
   FIT_PADDING,
-  FIT_MAX_ZOOM,
   HOME_CENTER,
   HOME_ZOOM_TOLERANCE,
   homeZoom,
@@ -32,8 +31,13 @@ import type { SpanColor } from "@/lib/colors";
 import type { Place } from "@/lib/types";
 
 interface SpanMapProps {
-  /** Active basemap style.json URL — swapped live from the Onto menu. */
-  mapStyleUrl: string;
+  /** Active basemap: a CARTO style.json URL (swapped live from the Onto
+   *  menu), or a fictional world's own style object. */
+  mapStyle: string | StyleSpecification;
+  /** A fictional world is on screen: flat only, no globe toggle. */
+  fictional: boolean;
+  /** Cap on how far a fit zooms in (game maps need to go deeper). */
+  fitMaxZoom: number;
   /** Y — the new place, drawn static at its real location. */
   targetFeature: Feature | null;
   targetColor: SpanColor;
@@ -79,7 +83,9 @@ const DRIFT_RAMP_S = 1.2;
 const WHEEL_QUIET_MS = 300;
 
 export default function SpanMap({
-  mapStyleUrl,
+  mapStyle,
+  fictional,
+  fitMaxZoom,
   targetFeature,
   targetColor,
   referenceFeature,
@@ -258,13 +264,13 @@ export default function SpanMap({
     const b = clampBounds(fitBounds);
     // Warm the destination's tiles up front so the basemap is already there when
     // the fly lands, instead of popping in a beat after the camera settles.
-    prefetchTilesForBounds(map, b, FIT_PADDING, FIT_MAX_ZOOM);
+    if (!fictional) prefetchTilesForBounds(map, b, FIT_PADDING, fitMaxZoom);
     map.fitBounds(
       [
         [b[0], b[1]],
         [b[2], b[3]],
       ],
-      { padding: FIT_PADDING, duration: 900, maxZoom: FIT_MAX_ZOOM },
+      { padding: FIT_PADDING, duration: 900, maxZoom: fitMaxZoom },
     );
     // fitBounds value intentionally excluded: re-fit on selection, not on drag.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -465,7 +471,7 @@ export default function SpanMap({
     <>
     <Map
       ref={mapRef}
-      mapStyle={mapStyleUrl}
+      mapStyle={mapStyle}
       initialViewState={initialViewState}
       projection={projection}
       // Tiles render the instant they arrive rather than cross-fading in over
@@ -543,12 +549,14 @@ export default function SpanMap({
     {/* Desktop map chrome (bottom-right, hidden on mobile). */}
     <MapControls
       mapRef={mapRef}
+      fictional={fictional}
       projection={projection}
       onToggleProjection={onToggleProjection}
     />
     {/* Mobile: readout + all actions fused into one bottom-bar kebab. */}
     <BottomBar
       mapRef={mapRef}
+      fictional={fictional}
       projection={projection}
       onToggleProjection={onToggleProjection}
       onReset={onReset}

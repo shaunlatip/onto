@@ -47,9 +47,11 @@ export function dropFringePolygons(geom) {
  * scales to the feature's own size (small islands keep detail, countries are
  * reduced). highQuality = full Douglas-Peucker, avoids angular artifacts.
  * Returns geometry (smoothing is applied separately so area can be measured here).
+ * `keepFringe`: skip the exclave drop. Fictional worlds are curated data, so
+ * every island in them is meant to be there.
  */
-export function cleanShape(geometry) {
-  const geom = dropFringePolygons(geometry);
+export function cleanShape(geometry, { keepFringe = false } = {}) {
+  const geom = keepFringe ? geometry : dropFringePolygons(geometry);
   const feat = { type: "Feature", geometry: geom, properties: {} };
   const b = bbox(feat);
   const diagDeg = Math.hypot(b[2] - b[0], b[3] - b[1]);

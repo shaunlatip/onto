@@ -1,8 +1,8 @@
 "use client";
 
-import GeocodeInput from "@/components/GeocodeInput";
+import PlaceSlot from "@/components/PlaceSlot";
 import type { SpanColor } from "@/lib/colors";
-import type { Place } from "@/lib/types";
+import type { Place, PlacePart } from "@/lib/types";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { cn } from "@/lib/utils";
 
@@ -11,8 +11,8 @@ interface PlaceComposerProps {
   target: Place | null;
   referenceColor: SpanColor | null;
   targetColor: SpanColor | null;
-  onReference: (p: Place) => void;
-  onTarget: (p: Place) => void;
+  onReference: (parts: PlacePart[]) => void;
+  onTarget: (parts: PlacePart[]) => void;
   onSwap: () => void;
   /** Compact pill (both chosen) vs larger getting-started state. */
   compact: boolean;
@@ -28,6 +28,11 @@ function SwapIcon() {
   );
 }
 
+/** Characters of place names in the sentence, past which the type steps down
+ *  a size so long lists wrap into fewer lines. */
+const LONG = 48;
+const LONGER = 96;
+
 export default function PlaceComposer({
   reference,
   target,
@@ -42,20 +47,28 @@ export default function PlaceComposer({
   // Mobile shortens the familiar-place prompt so the cold sentence stays on one
   // line; desktop keeps the fuller copy (it has the room).
   const isMobile = useIsMobile();
+  const chars =
+    (reference?.shortLabel.length ?? 0) + (target?.shortLabel.length ?? 0);
 
   // All the non-place words ("See", "the", "on") share the one ink set here;
   // the places carry their own session colors.
   return (
     <div
+      data-composer
       className={cn(
-        "select-none text-center text-lg font-medium leading-snug tracking-tight text-foreground/70 sm:text-2xl",
+        "select-none text-center font-medium leading-snug tracking-tight text-balance text-foreground/70",
+        chars > LONGER
+          ? "text-base sm:text-xl"
+          : chars > LONG
+            ? "text-lg sm:text-[1.375rem]"
+            : "text-lg sm:text-2xl",
       )}
     >
       See{" "}
-      <GeocodeInput
-        value={reference}
+      <PlaceSlot
+        parts={reference?.parts ?? []}
         color={referenceColor}
-        onSelect={onReference}
+        onChange={onReference}
         placeholder={isMobile ? "somewhere" : "somewhere you know"}
         autoFocus={!compact}
       />{" "}
@@ -68,24 +81,24 @@ export default function PlaceComposer({
           onClick={onSwap}
           aria-label="Swap the two places"
           title="Swap"
-          className="relative cursor-pointer outline-none transition-[color,transform] duration-150 before:absolute before:-inset-x-1.5 before:-inset-y-1 hover:text-foreground focus-visible:text-foreground active:scale-90"
+          className="group/swap relative cursor-pointer outline-none transition-[color,transform] duration-150 before:absolute before:-inset-x-1.5 before:-inset-y-1 hover:text-foreground focus-visible:text-foreground active:scale-90"
         >
           {/* Hover reveals the swap icon in place of "on". Touch has no hover,
               so there the icon shows whenever a swap is possible. */}
-          <span className="transition-opacity duration-200 group-hover:opacity-0 [@media(hover:none)]:opacity-0">
+          <span className="transition-opacity duration-200 group-hover:opacity-0 group-focus-visible/swap:opacity-0 [@media(hover:none)]:opacity-0">
             on
           </span>
-          <span className="absolute inset-0 flex translate-y-[0.08em] items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+          <span className="absolute inset-0 flex translate-y-[0.08em] items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible/swap:opacity-100 [@media(hover:none)]:opacity-100">
             <SwapIcon />
           </span>
         </button>
       ) : (
         "on"
       )}{" "}
-      <GeocodeInput
-        value={target}
+      <PlaceSlot
+        parts={target?.parts ?? []}
         color={targetColor}
-        onSelect={onTarget}
+        onChange={onTarget}
         placeholder="somewhere new"
       />
     </div>

@@ -2,6 +2,7 @@ import type { GeocodeResult } from "@/app/api/geocode/route";
 import { searchMetros } from "./metros";
 import { searchRegions } from "./regions";
 import { CURATED_PLACES } from "./places";
+import { searchWorlds } from "./worlds";
 
 export type { GeocodeResult };
 
@@ -14,11 +15,12 @@ export async function geocode(
   q: string,
   signal: AbortSignal,
 ): Promise<GeocodeResult[]> {
-  const [extras, nominatim] = await Promise.all([
+  const [extras, fiction, nominatim] = await Promise.all([
     Promise.all([searchRegions(q), searchMetros(q)]).then(([a, b]) => [
       ...a,
       ...b,
     ]),
+    searchWorlds(q),
     fetchNominatim(q, signal),
   ]);
   // Only a curated REGION suppresses an identical-named OSM hit (we don't want
@@ -30,9 +32,13 @@ export async function geocode(
       .filter((e) => e.kind === "region")
       .map((e) => e.shortLabel.toLowerCase()),
   );
+  // Fictional names that start with the query lead ("Vice" → Vice City); looser
+  // fictional matches trail the real world, so "Miami" stays about Miami.
   return [
+    ...fiction.strong,
     ...extras,
     ...nominatim.filter((n) => !regionNames.has(n.shortLabel.toLowerCase())),
+    ...fiction.weak,
   ];
 }
 
