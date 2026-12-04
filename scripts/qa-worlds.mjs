@@ -119,7 +119,14 @@ if (worlds.length) {
   await settle();
   const st = await mapState();
   check(!st.layers.includes("land") || st.layers.includes("water"), "real basemap under a fictional outline");
-  check(st.projection === "mercator", "fictional pick defaults to flat", st.projection);
+  // A continent-sized world (over 2,500 km) opens on the globe over a real
+  // place, so Mercator doesn't stretch its north; a small one stays flat.
+  const big = Math.max(...(w.extentKm ?? [0])) > 2500;
+  check(
+    st.projection === (big ? "globe" : "mercator"),
+    `fictional pick defaults to ${big ? "the globe (continent-sized)" : "flat"}`,
+    st.projection,
+  );
   check(st.globeToggle, "globe toggle available over a real place");
   console.log(`  ${await readoutText()}`);
   await page.screenshot({ path: `${out}/fictional-on-real.png` });

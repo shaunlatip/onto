@@ -37,6 +37,26 @@ async function pick(input, query, match) {
   await page.waitForTimeout(400);
 }
 
+// Every place on screen must have its own color: on the map (each part's fill)
+// and in the composer (each name's ink).
+async function colorsOnScreen() {
+  const map = await page.evaluate(() => {
+    const m = window.__ontoMap;
+    const fills = [];
+    for (const id of ["reference", "target"]) {
+      const d0 = m.getSource(id)?._data;
+      const d = d0?.geojson ?? d0;
+      for (const f of d?.features ?? []) if (f.properties?.role === "fill") fills.push(f.properties.fill);
+    }
+    return fills;
+  });
+  const names = await page
+    .locator("[data-composer] button[data-part]")
+    .evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
+  return { map, names };
+}
+const allDistinct = (xs) => new Set(xs).size === xs.length;
+
 const norm = (s) => s.replace(/\s+/g, " ").trim();
 const sentence = async () => norm(await page.locator("[data-composer]").innerText());
 const readoutText = async () =>
@@ -51,10 +71,21 @@ await pick(fields().first(), "Miami-Dade", "Miami-Dade");
 // Add nudge: hidden at rest, revealed by hovering the side.
 const add = page.locator("button[data-add]").first();
 const restOpacity = await add.evaluate((b) => getComputedStyle(b).opacity);
+const widthOf = () => page.locator("[data-composer]").evaluate((c) => c.getBoundingClientRect().width);
+const restWidth = await widthOf();
+await page.screenshot({ path: `${out}/0-rest.png`, clip: { x: 320, y: 0, width: 800, height: 120 } });
 await page.locator("[data-composer] button[data-part]").first().hover();
-await page.waitForTimeout(350);
+// Hover intent: still hidden 60 ms in.
+await page.waitForTimeout(60);
+const earlyOpacity = Number(await add.evaluate((b) => getComputedStyle(b).opacity));
+await page.waitForTimeout(450);
 const hoverOpacity = await add.evaluate((b) => getComputedStyle(b).opacity);
+const hoverWidth = await widthOf();
 check(restOpacity === "0" && hoverOpacity === "1", "add nudge: hidden at rest, shown on hover", `${restOpacity} → ${hoverOpacity}`);
+check(earlyOpacity < 0.2, "add nudge: waits for hover intent", `opacity ${earlyOpacity.toFixed(2)} at 60 ms`);
+check(Math.abs(hoverWidth - restWidth) < 0.5, "add nudge: no layout shift", `${restWidth.toFixed(1)} → ${hoverWidth.toFixed(1)} px`);
+const mask = await page.locator("[data-composer] button[data-part]").first().evaluate((b) => getComputedStyle(b).maskPosition);
+console.log(`  name mask-position on hover: ${mask}`);
 await page.screenshot({ path: `${out}/1-hover-nudge.png`, clip: { x: 320, y: 0, width: 800, height: 120 } });
 
 await add.click();
@@ -73,6 +104,9 @@ await page.waitForFunction(() => window.__ontoMapIdle === true, { timeout: 30_00
 await page.waitForTimeout(800);
 const s = await sentence();
 check(/Monroe County on New York.*and.*Washington/.test(s), "both sides compound", s);
+let c = await colorsOnScreen();
+check(c.map.length === 4 && allDistinct(c.map), "map: four places, four colors", c.map.join(" "));
+check(c.names.length === 4 && allDistinct(c.names), "composer: four names, four colors", c.names.join(" "));
 
 let rd = await readoutText();
 check(/ are /.test(rd), "readout: plural verb", rd);
@@ -112,6 +146,9 @@ for (const q of ["Broward County", "Palm Beach County", "Collier County", "Lee C
 }
 const parts = await page.locator("[data-composer] > span").first().locator("button[data-part]").count();
 check(parts === 5, "five places on one side", String(parts));
+c = await colorsOnScreen();
+check(c.map.length === 7 && allDistinct(c.map), "map: seven places, seven colors", c.map.join(" "));
+check(allDistinct(c.names), "composer: every name its own color", c.names.join(" "));
 check((await page.locator("[data-composer] > span").first().locator("button[data-add]").count()) === 0, "no add nudge at five");
 const box = await page.locator("[data-composer]").boundingBox();
 check(box.x > 200 && box.x + box.width < 1240, "long list wraps inside the side controls", `${Math.round(box.x)}–${Math.round(box.x + box.width)}`);
