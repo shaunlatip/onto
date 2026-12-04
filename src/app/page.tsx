@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BackgroundProvider, useBackground } from "@/components/BackgroundConfig";
 import { Glass } from "@/components/Glass";
 import { GlassConfigProvider, useGlass } from "@/components/GlassConfig";
@@ -12,6 +12,7 @@ import Readout from "@/components/Readout";
 import SkiPanel from "@/components/SkiPanel";
 import SettingsSheet from "@/components/SettingsSheet";
 import SpaceField from "@/components/SpaceField";
+import { ShimmerGroup } from "@/components/ui/shimmer";
 import { backgroundClassName } from "@/lib/background";
 import { ColorAssigner } from "@/lib/colors";
 import { hasSki, skiHome, skiPlaced } from "@/lib/ski";
@@ -27,6 +28,7 @@ import {
   type Bounds,
 } from "@/lib/geo";
 import type { Place, PlaceGeometry, PlacePart, Pose } from "@/lib/types";
+import { openShareLink, readShareLink, shareUrl } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { loadedWorld, worldAttribution, worldStyle } from "@/lib/worlds";
 import { WorldCredits } from "@/components/AttributionLine";
@@ -70,8 +72,8 @@ export default function Home() {
 
 function HomeInner() {
   const { open, setOpen } = useGlass();
-  const { styleKey } = useMapStyle();
-  const { bgKey } = useBackground();
+  const { styleKey, setStyleKey } = useMapStyle();
+  const { bgKey, setBgKey } = useBackground();
   const [wordmarkHovered, setWordmarkHovered] = useState(false);
   const [assigner] = useState(() => new ColorAssigner());
 
@@ -86,6 +88,52 @@ function HomeInner() {
   const [resetKey, setResetKey] = useState(0);
   // The camera has left the home globe (panned, or zoomed away from it).
   const [viewMoved, setViewMoved] = useState(false);
+  // A shared link being opened, and whether it worked.
+  const [opening, setOpening] = useState<"loading" | "failed" | null>(null);
+
+  // Opened from a shared link: rebuild the comparison and its view, then drop
+  // the query so the address bar is the plain page again. The page never
+  // writes its state to the URL otherwise.
+  useEffect(() => {
+    const link = readShareLink(window.location.search);
+    if (!link) return;
+    let live = true;
+    // Say it's opening only if it takes a moment; a cached link just appears.
+    const slow = setTimeout(() => setOpening("loading"), 250);
+    void openShareLink(link).then((o) => {
+      clearTimeout(slow);
+      if (!live) return;
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      if (!o.reference.length && !o.target.length) {
+        setOpening("failed");
+        return;
+      }
+      const ref = o.reference.length ? buildFromParts(o.reference) : null;
+      const tgt = o.target.length ? buildFromParts(o.target) : null;
+      setReference(ref);
+      setTarget(tgt);
+      assigner.seed(o.colorOf);
+      recolor(ref, tgt);
+      setPoses(o.poses);
+      setProjection(link.projection);
+      if (link.styleKey) setStyleKey(link.styleKey);
+      if (link.bgKey) setBgKey(link.bgKey);
+      setOpening(null);
+    });
+    return () => {
+      live = false;
+      clearTimeout(slow);
+    };
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A failed link says so for a moment, then gets out of the way.
+  useEffect(() => {
+    if (opening !== "failed") return;
+    const t = setTimeout(() => setOpening(null), 4000);
+    return () => clearTimeout(t);
+  }, [opening]);
 
   function reset() {
     setReference(null);
@@ -223,6 +271,21 @@ function HomeInner() {
   const showReset = anyPlace || viewMoved;
   const resetLabel = anyPlace ? "Reset" : "Reset view";
 
+  // The link is made when someone asks for it, from what's on screen then.
+  const makeShareUrl =
+    reference && target
+    ? () =>
+        shareUrl(`${window.location.origin}${window.location.pathname}`, {
+          reference: reference.parts,
+          target: target.parts,
+          poses,
+          colors: [...colors.reference, ...colors.target],
+          projection,
+          styleKey,
+          bgKey,
+        })
+    : null;
+
   return (
     <WorldCredits.Provider value={credits}>
     <main
@@ -255,6 +318,7 @@ function HomeInner() {
         resetLabel={resetLabel}
         onViewMovedChange={setViewMoved}
         readout={r}
+        shareUrl={makeShareUrl}
       />
 
       {/* Wordmark — desktop only; opens the live glass controls panel. On hover
@@ -361,6 +425,25 @@ function HomeInner() {
           <Readout data={r} colors={colors} />
         </div>
       )}
+
+      {/* A shared link opening: where the readout will appear (above the bar
+          on mobile). The text shimmers like a pick in progress. */}
+      <div
+        role="status"
+        className="pointer-events-none absolute bottom-20 left-1/2 z-20 -translate-x-1/2 sm:bottom-7"
+      >
+        {opening && (
+          <Glass className="rounded-full px-4 py-2 text-sm text-foreground/80 duration-300 animate-in fade-in slide-in-from-bottom-2">
+            <ShimmerGroup active={opening === "loading"} as="span">
+              <span data-shimmer>
+                {opening === "loading"
+                  ? "Opening shared comparison"
+                  : "Couldn't open that link"}
+              </span>
+            </ShimmerGroup>
+          </Glass>
+        )}
+      </div>
 
       {/* Ski resort facts: left side, only while a resort is picked. */}
       {(hasSki(reference) || hasSki(target)) && (

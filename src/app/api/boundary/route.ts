@@ -17,14 +17,24 @@ import {
  *
  *  Boundaries change rarely, so the CDN keeps each response for 30 days: a
  *  place is fetched from Nominatim about once a month however often it's
- *  picked. */
+ *  picked.
+ *
+ *  The response also names the place (`name`, `label`), so a shared link can
+ *  rebuild it from its OSM ref alone. Clients send `v=2`, which keeps them off
+ *  CDN entries cached before the names were added. */
 
 const HEADERS = {
   "Cache-Control": "public, s-maxage=2592000, stale-while-revalidate=2592000",
 };
 
+interface Hit {
+  geometry: Geometry;
+  name?: string;
+  label?: string;
+}
+
 // Per-instance memory in front of the CDN, for repeat picks on a warm function.
-const cache = new Map<string, Geometry>();
+const cache = new Map<string, Hit>();
 const CACHE_MAX = 100;
 
 export async function GET(req: Request) {
@@ -37,7 +47,7 @@ export async function GET(req: Request) {
   const threshold = detailThreshold(diag);
   const key = `${osm}@${threshold.toPrecision(2)}`;
   const hit = cache.get(key);
-  if (hit) return Response.json({ geometry: hit }, { headers: HEADERS });
+  if (hit) return Response.json(hit, { headers: HEADERS });
 
   const url = new URL(`${NOMINATIM}/lookup`);
   url.searchParams.set("format", "jsonv2");
@@ -45,22 +55,26 @@ export async function GET(req: Request) {
   url.searchParams.set("polygon_geojson", "1");
   url.searchParams.set("polygon_threshold", threshold.toPrecision(2));
 
-  let geometry: Geometry | undefined;
+  let item: { geojson?: Geometry; name?: string; display_name?: string } | undefined;
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, "Accept-Language": "en" },
       cache: "no-store",
     });
     if (!res.ok) return Response.json({ error: "upstream" }, { status: 502 });
-    const items = (await res.json()) as { geojson?: Geometry }[];
-    geometry = items[0]?.geojson;
+    item = ((await res.json()) as (typeof item)[])[0];
   } catch {
     return Response.json({ error: "upstream" }, { status: 502 });
   }
-  if (!isAreaGeometry(geometry))
+  if (!item || !isAreaGeometry(item.geojson))
     return Response.json({ error: "no boundary" }, { status: 404 });
 
+  const body: Hit = {
+    geometry: item.geojson,
+    name: item.name || undefined,
+    label: item.display_name,
+  };
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-  cache.set(key, geometry);
-  return Response.json({ geometry }, { headers: HEADERS });
+  cache.set(key, body);
+  return Response.json(body, { headers: HEADERS });
 }

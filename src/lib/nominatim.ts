@@ -3,9 +3,26 @@ import { searchMetros } from "./metros";
 import { searchRegions } from "./regions";
 import { CURATED_PLACES } from "./places";
 import { searchSki } from "./ski";
-import { searchWorlds } from "./worlds";
+import type { PlaceGeometry, PlacePart } from "./types";
+import { searchWorlds, worldOpenZones } from "./worlds";
 
 export type { GeocodeResult };
+
+/** A picked result as one part of a place, with its final outline. */
+export function partOf(r: GeocodeResult, geometry: PlaceGeometry): PlacePart {
+  // Where a world's map stops on land, its outline is drawn dashed.
+  const open = r.world ? worldOpenZones(r.world.id) : undefined;
+  return {
+    id: r.id,
+    label: r.label,
+    shortLabel: r.shortLabel,
+    geometry,
+    ...(r.world ? { world: r.world } : {}),
+    ...(open ? { open } : {}),
+    ...(r.ski ? { ski: r.ski.id } : {}),
+    ...(r.osm && r.diag ? { osm: r.osm, diag: r.diag } : {}),
+  };
+}
 
 const clientCache = new Map<string, GeocodeResult[]>();
 const CLIENT_CACHE_MAX = 50;

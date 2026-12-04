@@ -56,6 +56,11 @@ async function loadMetros(): Promise<MetroResult[]> {
   return metrosPromise;
 }
 
+/** One metro by its result id ("metro-USA-Boston"), for a shared link. */
+export async function metroById(id: string): Promise<GeocodeResult | undefined> {
+  return (await loadMetros()).find((m) => m.id === id);
+}
+
 /** Up to `limit` metros whose name contains the query, largest first. */
 export async function searchMetros(
   query: string,

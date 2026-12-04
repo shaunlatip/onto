@@ -84,6 +84,8 @@ interface SpanMapProps {
   readout: Readout | null;
   /** Each side's part colors, in part order (map, drag and readout names). */
   colors: ReadoutColors;
+  /** Makes a link to the comparison on screen; null until both sides are set. */
+  shareUrl: (() => string) | null;
 }
 
 const isFill: ExpressionSpecification = ["==", ["get", "role"], "fill"];
@@ -173,6 +175,7 @@ export default function SpanMap({
   onViewMovedChange,
   readout,
   colors,
+  shareUrl,
 }: SpanMapProps) {
   const mapRef = useRef<MapRef>(null);
   const dragging = useRef(false);
@@ -792,6 +795,7 @@ export default function SpanMap({
       fictional={fictional}
       projection={projection}
       onToggleProjection={onToggleProjection}
+      shareUrl={shareUrl}
     />
     {/* Mobile: readout + all actions fused into one bottom-bar kebab. */}
     <BottomBar
@@ -804,6 +808,7 @@ export default function SpanMap({
       resetLabel={resetLabel}
       readout={readout}
       readoutColors={colors}
+      shareUrl={shareUrl}
     />
     </>
   );
