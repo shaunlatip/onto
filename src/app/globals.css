@@ -148,6 +148,11 @@ body {
 [data-nudge-host]:has([data-add]:focus-visible) > span > [data-part] {
   mask-position: right center;
 }
+/* While the name is being edited the "+" steps aside: fading the end of what
+   is being typed would hide the newest letters and the caret. */
+[data-nudge-host]:has(> span > input) > [data-add] {
+  visibility: hidden;
+}
 /* Touch has no hover to reveal it: the "+" keeps a fixed space of its own. */
 @media (hover: none) {
   [data-nudge-host] {

@@ -8,6 +8,23 @@ export type PlaceGeometry = Polygon | MultiPolygon;
  *  once on select so dragging is one rotation per vertex, no Turf. */
 export type LocalRings = Float64Array[][];
 
+/** One outline that can be moved over the sphere on its own: its centroid,
+ *  its rings in that centroid's frame, its outline at home (for the
+ *  latitude-pinned slide) and the centroid latitudes it can reach. */
+export interface Frame {
+  center: [number, number];
+  local: LocalRings;
+  home: Feature<PlaceGeometry>;
+  latRange: [number, number];
+}
+
+/** Where one moving outline sits: its centroid's lon/lat and its turn about
+ *  that centroid, in degrees clockwise. */
+export interface Pose {
+  at: [number, number];
+  rotation: number;
+}
+
 /** Which fictional world a place belongs to. Absent = the real Earth. */
 export interface WorldRef {
   id: string;
@@ -58,10 +75,11 @@ export interface Place {
   feature: Feature<PlaceGeometry>;
   /** Outline in its centroid's frame, for fast overlay placement (the moving X). */
   local: LocalRings;
-  /** Each part's own outline, drawn in its own color: at home (for Y) and in
-   *  the shared centroid frame (for X), so the parts move as one. */
+  /** Each part's own outline at home, drawn in its own color (for Y). */
   partFeatures: Feature<PlaceGeometry>[];
-  partLocal: LocalRings[];
+  /** Each part in its own centroid's frame, so on the moving side (X) every
+   *  part is dragged and turned on its own. */
+  partFrames: Frame[];
   /** Per part, polygon, ring: 1 where the segment from vertex i to i+1 runs
    *  along a fictional map's edge. Null for a part with no such edges. */
   partOpen: (Uint8Array[][] | null)[];

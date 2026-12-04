@@ -112,6 +112,7 @@ export default function BottomBar({
   return (
     <div
       ref={menuRef}
+      data-bottom-bar
       className={cn(
         // bottom-4 mirrors the composer chip's top-4 inset. Cold state tucks the
         // lone kebab into the bottom-right corner; with stats it centers and

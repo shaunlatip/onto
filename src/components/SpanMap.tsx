@@ -35,7 +35,7 @@ import {
 } from "@/lib/geo";
 import { prefetchTilesForBounds } from "@/lib/tilePrefetch";
 import type { ReadoutColors } from "@/components/Readout";
-import type { Place } from "@/lib/types";
+import type { Place, Pose } from "@/lib/types";
 
 interface SpanMapProps {
   /** Active basemap: a CARTO style.json URL (swapped live from the Onto
@@ -55,14 +55,13 @@ interface SpanMapProps {
   skiReference: FeatureCollection | null;
   /** Needed to recompute the overlay imperatively during drag. */
   referencePlace: Place | null;
-  /** Current centroid of X — used so a grab doesn't snap the shape to the cursor. */
-  placement: [number, number] | null;
-  /** Commit a new placement (centroid lng/lat) on drag release. */
-  onDrag: (target: [number, number]) => void;
-  /** X's turn about its own centroid, degrees clockwise. */
-  rotation: number;
-  /** Commit a turn (on release of the rotate knob, or per key press). */
-  onRotate: (deg: number) => void;
+  /** Each part of X's pose, in part order: where its centroid sits (so a
+   *  grab doesn't snap it to the cursor) and its turn. */
+  poses: Pose[] | null;
+  /** Commit one part's new pose (on drag release, knob release or key). */
+  onPose: (partId: string, pose: Pose) => void;
+  /** Remove a part of X (Backspace or Delete while it's focused). */
+  onRemovePart: (partId: string) => void;
   /** Bounds to frame; only re-applied when `fitKey` changes (not during drag). */
   fitBounds: Bounds | null;
   fitKey: string;
@@ -95,10 +94,16 @@ const lineOf = (open: boolean): ExpressionSpecification => [
 /** Where a fictional map just stops, its outline is a map edge, not a coast. */
 const OPEN_DASH = [1.5, 2];
 
+/** X's outline width: the focused (or held) part a little heavier. */
 function setReferenceLineWidth(
   map: ReturnType<MapRef["getMap"]>,
-  width: number,
+  heavier: string | null,
+  extra = 0.75,
 ) {
+  const base = ACCENTS.reference.lineWidth;
+  const width: number | ExpressionSpecification = heavier
+    ? ["case", ["==", ["get", "part"], heavier], base + extra, base]
+    : base;
   for (const id of ["reference-line", "reference-line-open"])
     if (map.getLayer(id)) map.setPaintProperty(id, "line-width", width);
 }
@@ -133,10 +138,9 @@ export default function SpanMap({
   skiTarget,
   skiReference,
   referencePlace,
-  placement,
-  onDrag,
-  rotation,
-  onRotate,
+  poses,
+  onPose,
+  onRemovePart,
   fitBounds,
   fitKey,
   projection,
@@ -165,88 +169,114 @@ export default function SpanMap({
   const quietUntil = useRef(0);
   const viewMoved = useRef(false);
   const onViewMovedChangeRef = useRef(onViewMovedChange);
-  const latestTarget = useRef<[number, number] | null>(null);
-  // Offset (in lng/lat) between X's centroid and the grab point, so the shape
-  // moves *with* the cursor instead of snapping its center under it.
+  // The part being dragged or turned and its pose this frame, until the
+  // release commits it. Null otherwise: the committed poses are the truth.
+  const live = useRef<{ index: number; pose: Pose } | null>(null);
+  // Offset (in lng/lat) between the held part's centroid and the grab point,
+  // so it moves *with* the cursor instead of snapping its center under it.
   const grabOffset = useRef<[number, number]>([0, 0]);
-  const onDragRef = useRef(onDrag);
+  const onPoseRef = useRef(onPose);
+  const onRemovePartRef = useRef(onRemovePart);
   const referencePlaceRef = useRef(referencePlace);
   const colorsRef = useRef(colors.reference);
-  const placementRef = useRef(placement);
-  const rotationRef = useRef(rotation);
-  // X as currently drawn, including mid-drag and mid-turn frames.
-  const shownRef = useRef<FeatureCollection | null>(referenceData);
+  const posesRef = useRef(poses);
   useEffect(() => {
-    onDragRef.current = onDrag;
+    onPoseRef.current = onPose;
+    onRemovePartRef.current = onRemovePart;
     referencePlaceRef.current = referencePlace;
     colorsRef.current = colors.reference;
-    placementRef.current = placement;
-    rotationRef.current = rotation;
-    shownRef.current = referenceData;
+    posesRef.current = poses;
     onViewMovedChangeRef.current = onViewMovedChange;
   });
+  /** Every part's pose right now, the held one's live pose included. */
+  const currentPoses = useCallback((): Pose[] | null => {
+    const all = posesRef.current;
+    const l = live.current;
+    if (!all || !l) return all;
+    return all.map((p, i) => (i === l.index ? l.pose : p));
+  }, []);
 
-  // Click X (without dragging it) to focus it: a knob appears to turn it.
-  // Clicking anywhere else, Escape, or picking another place lets go. Stored
-  // as the focused place's id, so a new pick is unfocused without an effect.
+  // Click a part of X (without dragging it) to focus it: a knob appears to
+  // turn it, and Backspace or Delete removes it. Clicking anywhere else,
+  // Escape, or picking another place lets go. Stored as the part's id, so a
+  // part that's gone is unfocused without an effect.
   const [focusedId, setFocusedId] = useState<string | null>(null);
-  const focused =
-    !!referencePlace &&
-    focusedId === referencePlace.id &&
-    !!referenceData &&
-    canRotate(referencePlace);
+  const focusedIndex =
+    referencePlace && referenceData && focusedId
+      ? referencePlace.parts.findIndex((p) => p.id === focusedId)
+      : -1;
+  const focused = focusedIndex >= 0 ? focusedId : null;
+  const canTurn =
+    !!referencePlace && focusedIndex >= 0 && canRotate(referencePlace.partFrames[focusedIndex]);
+  const focusedRef = useRef<string | null>(null);
+  useEffect(() => {
+    focusedRef.current = focused;
+  });
   useEffect(() => {
     if (!focused) return;
     const map = mapRef.current?.getMap();
-    if (map?.getLayer(REFERENCE_FILL))
-      setReferenceLineWidth(map, ACCENTS.reference.lineWidth + 0.75);
+    if (map?.getLayer(REFERENCE_FILL)) setReferenceLineWidth(map, focused);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setFocusedId(null);
+      if (e.key === "Escape") {
+        setFocusedId(null);
+        return;
+      }
+      if (e.key !== "Backspace" && e.key !== "Delete") return;
+      // Typing in a field deletes text, not the place.
+      const t = e.target as HTMLElement | null;
+      if (t?.closest("input, textarea, [contenteditable]")) return;
+      e.preventDefault();
+      setFocusedId(null);
+      onRemovePartRef.current(focused);
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
       // On unmount the map may already be removed (no style left to ask).
-      if (map?.style && map.getLayer(REFERENCE_FILL))
-        setReferenceLineWidth(map, ACCENTS.reference.lineWidth);
+      if (map?.style && map.getLayer(REFERENCE_FILL)) setReferenceLineWidth(map, null);
     };
   }, [focused]);
 
-  // The knob reads where X is and how it's drawn right now (drag included).
-  const knobCenter = useCallback((): [number, number] => {
-    const place = referencePlaceRef.current;
-    const at = latestTarget.current ?? placementRef.current ?? place?.center ?? [0, 0];
-    return place ? clampPlacement(place, at) : at;
-  }, []);
-  const knobShape = useCallback(() => shownRef.current, []);
-  /** Redraw X (and its resort's runs and lifts) for one drag or turn frame,
+  // The knob reads where the focused part is right now (drag included).
+  const knobPose = useCallback((): Pose | null => {
+    const i = referencePlaceRef.current?.parts.findIndex((p) => p.id === focused) ?? -1;
+    return i >= 0 ? (currentPoses()?.[i] ?? null) : null;
+  }, [focused, currentPoses]);
+  /** Redraw X (and its resorts' runs and lifts) for one drag or turn frame,
    *  straight to the sources: no React render per frame. */
   const paintReference = useCallback(
-    (
-      map: ReturnType<MapRef["getMap"]>,
-      place: Place,
-      at: [number, number],
-      grabScale: number,
-      deg: number,
-    ) => {
-      const data = placeFeatures(place, colorsRef.current, at, grabScale, deg);
+    (map: ReturnType<MapRef["getMap"]>, place: Place, lifted?: number) => {
+      const all = currentPoses();
+      if (!all) return;
+      const lift = lifted === undefined ? undefined : { index: lifted, scale: GRAB_SCALE };
+      const data = placeFeatures(place, colorsRef.current, all, lift);
       (map.getSource(REFERENCE_SOURCE) as GeoJSONSource | undefined)?.setData(data);
-      shownRef.current = data;
-      const ski = skiPlaced(place, at, grabScale, deg);
+      const ski = skiPlaced(place, all, lift);
       if (ski) (map.getSource(SKI_REFERENCE) as GeoJSONSource | undefined)?.setData(ski);
     },
-    [],
+    [currentPoses],
   );
   const turnLive = useCallback(
     (deg: number) => {
       const place = referencePlaceRef.current;
       const map = mapRef.current?.getMap();
-      if (!place || !map) return;
-      rotationRef.current = deg;
-      const at = latestTarget.current ?? placementRef.current ?? place.center;
-      paintReference(map, place, at, 1, deg);
+      const i = place?.parts.findIndex((p) => p.id === focused) ?? -1;
+      const base = i >= 0 ? currentPoses()?.[i] : undefined;
+      if (!place || !map || !base) return;
+      live.current = { index: i, pose: { ...base, rotation: deg } };
+      paintReference(map, place);
     },
-    [paintReference],
+    [focused, currentPoses, paintReference],
+  );
+  const commitTurn = useCallback(
+    (deg: number) => {
+      const place = referencePlaceRef.current;
+      const i = place?.parts.findIndex((p) => p.id === focused) ?? -1;
+      const base = i >= 0 ? currentPoses()?.[i] : undefined;
+      live.current = null;
+      if (place && base && focused) onPoseRef.current(focused, { ...base, rotation: deg });
+    },
+    [focused, currentPoses],
   );
 
   const [loaded, setLoaded] = useState(false);
@@ -291,22 +321,23 @@ export default function SpanMap({
     (
       e: MapLayerMouseEvent | MapLayerTouchEvent,
       lngLat: [number, number],
-      hit: boolean,
+      partId: string | undefined,
     ) => {
       const place = referencePlaceRef.current;
-      if (!place || !hit) return;
+      const index = partId ? (place?.parts.findIndex((p) => p.id === partId) ?? -1) : -1;
+      const pose = index >= 0 ? posesRef.current?.[index] : undefined;
+      if (!place || !pose) return;
       dragging.current = true;
-      const cur = placementRef.current ?? place.center;
-      grabOffset.current = [cur[0] - lngLat[0], cur[1] - lngLat[1]];
-      latestTarget.current = cur;
+      grabOffset.current = [pose.at[0] - lngLat[0], pose.at[1] - lngLat[1]];
+      live.current = { index, pose };
       const map = e.target;
       map.dragPan.disable();
       map.getCanvas().style.cursor = "grabbing";
-      // press feedback: redraw in place, a hair larger
-      paintReference(map, place, cur, GRAB_SCALE, rotationRef.current);
+      // press feedback: redraw in place, the held part a hair larger
+      paintReference(map, place, index);
       if (map.getLayer(REFERENCE_FILL)) {
         map.setPaintProperty(REFERENCE_FILL, "fill-opacity", 0.44);
-        setReferenceLineWidth(map, ACCENTS.reference.lineWidth + 0.75);
+        setReferenceLineWidth(map, partId ?? null);
       }
     },
     [paintReference],
@@ -315,15 +346,16 @@ export default function SpanMap({
   const moveDrag = useCallback(
     (e: MapLayerMouseEvent | MapLayerTouchEvent, lngLat: [number, number]) => {
       const place = referencePlaceRef.current;
-      if (!dragging.current || !place) return;
+      const l = live.current;
+      if (!dragging.current || !place || !l) return;
       // Commit the clamped spot, so a drag past the map edge doesn't leave the
       // next grab's offset measured from somewhere the shape never went.
-      const target = clampPlacement(place, [
+      const at = clampPlacement(place.partFrames[l.index], [
         lngLat[0] + grabOffset.current[0],
         lngLat[1] + grabOffset.current[1],
       ]);
-      latestTarget.current = target;
-      paintReference(e.target, place, target, GRAB_SCALE, rotationRef.current);
+      live.current = { index: l.index, pose: { ...l.pose, at } };
+      paintReference(e.target, place, l.index);
     },
     [paintReference],
   );
@@ -343,12 +375,14 @@ export default function SpanMap({
             "fill-opacity",
             ACCENTS.reference.fillOpacity,
           );
-          setReferenceLineWidth(map, ACCENTS.reference.lineWidth);
+          setReferenceLineWidth(map, focusedRef.current);
         }
       }
-      if (latestTarget.current) onDragRef.current(latestTarget.current);
-      // From here the committed placement is the truth again.
-      latestTarget.current = null;
+      const l = live.current;
+      const id = l ? referencePlaceRef.current?.parts[l.index]?.id : undefined;
+      if (l && id) onPoseRef.current(id, l.pose);
+      // From here the committed poses are the truth again.
+      live.current = null;
     };
     window.addEventListener("mouseup", end);
     window.addEventListener("touchend", end);
@@ -531,26 +565,20 @@ export default function SpanMap({
     }
   };
 
+  /** The part of X under the pointer (the topmost, where parts overlap). */
+  const partAt = (e: MapLayerMouseEvent | MapLayerTouchEvent): string | undefined => {
+    const f = e.features?.find((x) => x.layer.id === REFERENCE_FILL);
+    return typeof f?.properties?.part === "string" ? f.properties.part : undefined;
+  };
   const onMouseDown = (e: MapLayerMouseEvent) =>
-    beginDrag(
-      e,
-      [e.lngLat.lng, e.lngLat.lat],
-      !!e.features?.some((f) => f.layer.id === REFERENCE_FILL),
-    );
+    beginDrag(e, [e.lngLat.lng, e.lngLat.lat], partAt(e));
   const onMouseMove = (e: MapLayerMouseEvent) =>
     moveDrag(e, [e.lngLat.lng, e.lngLat.lat]);
-  // A click (press and release without moving) on X focuses it; anywhere
-  // else lets go. Fires for taps too.
-  const onClick = (e: MapLayerMouseEvent) => {
-    const hit = e.features?.some((f) => f.layer.id === REFERENCE_FILL);
-    setFocusedId(hit && referencePlace ? referencePlace.id : null);
-  };
+  // A click (press and release without moving) on a part of X focuses it;
+  // anywhere else lets go. Fires for taps too.
+  const onClick = (e: MapLayerMouseEvent) => setFocusedId(partAt(e) ?? null);
   const onTouchStart = (e: MapLayerTouchEvent) =>
-    beginDrag(
-      e,
-      [e.lngLat.lng, e.lngLat.lat],
-      !!e.features?.some((f) => f.layer.id === REFERENCE_FILL),
-    );
+    beginDrag(e, [e.lngLat.lng, e.lngLat.lat], partAt(e));
   const onTouchMove = (e: MapLayerTouchEvent) =>
     moveDrag(e, [e.lngLat.lng, e.lngLat.lat]);
 
@@ -705,16 +733,17 @@ export default function SpanMap({
           ),
       )}
     </Map>
-    {focused && referencePlace && (
+    {canTurn && referencePlace && poses?.[focusedIndex] && (
       <RotateHandle
+        key={focused}
         mapRef={mapRef}
-        center={knobCenter}
-        shape={knobShape}
-        rotation={rotation}
+        frame={referencePlace.partFrames[focusedIndex]}
+        pose={knobPose}
+        rotation={poses[focusedIndex].rotation}
         onTurn={turnLive}
-        onCommit={onRotate}
-        color={colors.reference[0]?.ink ?? "currentColor"}
-        label={referencePlace.shortLabel}
+        onCommit={commitTurn}
+        color={colors.reference[focusedIndex]?.ink ?? "currentColor"}
+        label={referencePlace.parts[focusedIndex].shortLabel}
       />
     )}
     {/* Desktop map chrome (bottom-right, hidden on mobile). */}

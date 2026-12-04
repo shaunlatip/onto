@@ -1,7 +1,7 @@
 import type { FeatureCollection, LineString, MultiLineString, Position } from "geojson";
 import type { GeocodeResult } from "@/app/api/geocode/route";
 import { localLines, placeLines, type LocalLines } from "./geo";
-import type { Place, PlaceGeometry } from "./types";
+import type { Place, PlaceGeometry, Pose } from "./types";
 
 /** Ski resorts: a static dataset built by scripts/build-ski.mjs from
  *  OpenSkiMap (© OpenStreetMap contributors, ODbL). A small index loads on
@@ -177,17 +177,13 @@ function linesOf(r: Resort): SkiLines {
   return { lines, props };
 }
 
-/** All of a place's resort lines (a place can combine several resorts). */
-function placeSkiLines(place: Place): SkiLines | null {
-  const out: SkiLines = { lines: [], props: [] };
-  for (const part of place.parts) {
+/** Each part's resort lines (a place can combine several resorts), or null
+ *  for a part that isn't a loaded resort. */
+function partSkiLines(place: Place): (SkiLines | null)[] {
+  return place.parts.map((part) => {
     const r = part.ski ? loadedResort(part.ski) : undefined;
-    if (!r) continue;
-    const l = linesOf(r);
-    out.lines.push(...l.lines);
-    out.props.push(...l.props);
-  }
-  return out.lines.length ? out : null;
+    return r ? linesOf(r) : null;
+  });
 }
 
 function collect(lines: Position[][], props: SkiLines["props"]): FeatureCollection {
@@ -203,30 +199,45 @@ function collect(lines: Position[][], props: SkiLines["props"]): FeatureCollecti
 
 /** Runs and lifts where the resort really is (the new place, Y). */
 export function skiHome(place: Place | null): FeatureCollection | null {
-  const s = place && placeSkiLines(place);
-  return s ? collect(s.lines, s.props) : null;
+  if (!place) return null;
+  const all = partSkiLines(place).filter((s) => s !== null);
+  if (!all.length) return null;
+  return collect(
+    all.flatMap((s) => s.lines),
+    all.flatMap((s) => s.props),
+  );
 }
 
-const carried = new WeakMap<Place, { local: LocalLines; props: SkiLines["props"] } | null>();
+type Carried = ({ local: LocalLines; props: SkiLines["props"] } | null)[];
+const carried = new WeakMap<Place, Carried>();
 
-/** Runs and lifts carried with the familiar place (X) to `at`, turned with
- *  it. The frame conversion is cached per place, so a drag frame is one
- *  rotation per vertex. */
+/** Runs and lifts carried with each part of the familiar place (X) to its
+ *  pose. The frame conversion is cached per place, so a drag frame is one
+ *  rotation per vertex. `lifted` is the part being held. */
 export function skiPlaced(
   place: Place | null,
-  at: [number, number] | null,
-  grabScale = 1,
-  rotation = 0,
+  poses: Pose[] | null,
+  lifted?: { index: number; scale: number },
 ): FeatureCollection | null {
-  if (!place || !at) return null;
+  if (!place || !poses) return null;
   let c = carried.get(place);
-  if (c === undefined) {
-    const s = placeSkiLines(place);
-    c = s ? { local: localLines(place, s.lines), props: s.props } : null;
+  if (!c) {
+    c = partSkiLines(place).map((s, i) =>
+      s ? { local: localLines(place.partFrames[i], s.lines), props: s.props } : null,
+    );
     // Only remember a hit: the resort file may still be loading.
-    if (c) carried.set(place, c);
+    if (c.some(Boolean)) carried.set(place, c);
   }
-  return c ? collect(placeLines(place, c.local, at, grabScale, rotation), c.props) : null;
+  const lines: Position[][] = [];
+  const props: SkiLines["props"] = [];
+  c.forEach((part, i) => {
+    const pose = poses[i];
+    if (!part || !pose) return;
+    const scale = lifted?.index === i ? lifted.scale : 1;
+    lines.push(...placeLines(place.partFrames[i], part.local, pose, scale));
+    props.push(...part.props);
+  });
+  return lines.length ? collect(lines, props) : null;
 }
 
 /** Any part of this place is a ski resort. */
@@ -244,12 +255,14 @@ export interface Grade {
   sign: "circle" | "square" | "diamond" | "double-diamond" | "triangle" | "none";
 }
 
-const GREEN = "#2b9a48";
-const BLUE = "#2563d9";
-const RED = "#d8323c";
-const BLACK = "#1d2126";
-const ORANGE = "#e07a1f";
-const GREY = "#9aa0a6";
+// Every grade color carries white text at 4.5:1 or better, so labels on the
+// difficulty bar read the same on every block.
+const GREEN = "#1e7b3c"; // 5.3:1
+const BLUE = "#2563d9"; // 5.4:1
+const RED = "#d8323c"; // 4.7:1
+const BLACK = "#1d2126"; // 16:1
+const ORANGE = "#b4540c"; // 5.0:1
+const GREY = "#6b7178"; // 4.9:1
 
 /** Each region's grades in difficulty order, easiest first. Only grades a
  *  resort has are shown. */

@@ -7,7 +7,7 @@ import type {
   Position,
 } from "geojson";
 import type { SpanColor } from "./colors";
-import type { LocalRings, Place, PlaceGeometry, PlacePart } from "./types";
+import type { Frame, LocalRings, Place, PlaceGeometry, PlacePart, Pose } from "./types";
 import { smoothGeometry } from "./smooth.mjs";
 import { cleanShape } from "./shape.mjs";
 
@@ -217,18 +217,23 @@ export function buildFromParts(parts: PlacePart[]): Place {
 
   const local = toLocal(feature.geometry, c);
 
-  // Each part's own outline, in the same frame as the union, so parts drawn
-  // in their own colors still move as one shape.
-  const partFeatures: Feature<PlaceGeometry>[] =
-    parts.length === 1
-      ? [feature]
-      : cleaned.map((g) => ({
-          type: "Feature",
-          geometry: densify(smoothGeometry(g) as PlaceGeometry),
-          properties: {},
-        }));
-  const partLocal =
-    parts.length === 1 ? [local] : partFeatures.map((f) => toLocal(f.geometry, c));
+  const latRange = latRangeOf(local, c[1]);
+
+  // Each part's own outline and frame, so on the moving side every part can
+  // be dragged and turned on its own.
+  let partFeatures: Feature<PlaceGeometry>[] = [feature];
+  let partFrames: Frame[] = [{ center: c, local, home: feature, latRange }];
+  if (parts.length > 1) {
+    partFeatures = [];
+    partFrames = cleaned.map((g) => {
+      const s = smoothGeometry(g) as PlaceGeometry;
+      const pc = centroid(s).geometry.coordinates as [number, number];
+      const home: Feature<PlaceGeometry> = { type: "Feature", geometry: densify(s), properties: {} };
+      partFeatures.push(home);
+      const pl = toLocal(home.geometry, pc);
+      return { center: pc, local: pl, home, latRange: latRangeOf(pl, pc[1]) };
+    });
+  }
   const partOpen = parts.map((p, i) =>
     p.open?.length ? openSegments(partFeatures[i].geometry, p.open) : null,
   );
@@ -247,9 +252,9 @@ export function buildFromParts(parts: PlacePart[]): Place {
     feature,
     local,
     partFeatures,
-    partLocal,
+    partFrames,
     partOpen,
-    latRange: latRangeOf(local, c[1]),
+    latRange,
   };
 }
 
@@ -311,10 +316,10 @@ export function buildPlace(
 /** Where X's centroid actually lands for a requested `target`: latitude held
  *  inside the place's `latRange` so the outline never runs off the map. */
 export function clampPlacement(
-  place: Place,
+  frame: { latRange: [number, number] },
   target: [number, number],
 ): [number, number] {
-  const [south, north] = place.latRange;
+  const [south, north] = frame.latRange;
   return [target[0], Math.min(north, Math.max(south, target[1]))];
 }
 
@@ -343,77 +348,151 @@ export function placeOverlay(
   };
 }
 
+type Anchor = { center: [number, number]; latRange: [number, number] };
+
+/** The rigid move from a frame's centroid to `target`, as a function of one
+ *  local vector → [lon, lat]. Turn about the centroid (the +x axis) first:
+ *  clockwise as seen from above, so north swings toward east. Then lift
+ *  (`grabScale` scales the offset from the centroid in its tangent plane),
+ *  tilt up to the target latitude and spin to its longitude. Every step is a
+ *  rotation of the sphere, so area and shape hold exactly. */
+function mover(
+  latT: number,
+  lonT: number,
+  grabScale: number,
+  rotation: number,
+): (x: number, y0: number, z0: number) => [number, number] {
+  const cosT = Math.cos(latT * D2R);
+  const sinT = Math.sin(latT * D2R);
+  const cosR = Math.cos(rotation * D2R);
+  const sinR = Math.sin(rotation * D2R);
+  return (x, y0, z0) => {
+    const y = (y0 * cosR + z0 * sinR) * grabScale;
+    const z = (z0 * cosR - y0 * sinR) * grabScale;
+    const xr = x * cosT - z * sinT;
+    const zr = x * sinT + z * cosT;
+    return [lonT + Math.atan2(y, xr) * R2D, Math.atan2(zr, Math.hypot(xr, y)) * R2D];
+  };
+}
+
 /** One outline (the union, or one part) rotated to `target`. */
 function placeRings(
-  place: Place,
+  frame: Anchor,
   local: LocalRings,
   home: Feature<PlaceGeometry>,
   target: [number, number],
   grabScale: number,
   rotation = 0,
 ): Position[][][] {
-  const [lonT, latT] = clampPlacement(place, target);
-  if (place.latRange[0] === place.latRange[1])
-    return slideTo(home, lonT - place.center[0]);
-  const cosT = Math.cos(latT * D2R);
-  const sinT = Math.sin(latT * D2R);
-  // Turn about the centroid (the +x axis) first: clockwise as seen from above,
-  // so north swings toward east. Still a rotation of the sphere, so still exact.
-  const cosR = Math.cos(rotation * D2R);
-  const sinR = Math.sin(rotation * D2R);
+  const [lonT, latT] = clampPlacement(frame, target);
+  if (frame.latRange[0] === frame.latRange[1])
+    return slideTo(home, lonT - frame.center[0]);
+  const move = mover(latT, lonT, grabScale, rotation);
   return local.map((poly) =>
     poly.map((ring) => {
-      const out: Position[] = new Array(ring.length / 3);
+      const out = Array.from<Position>({ length: ring.length / 3 });
       let prevLon = lonT;
       for (let i = 0, j = 0; i < ring.length; i += 3, j++) {
-        const x = ring[i];
-        // lift: scale the offset from the centroid (the +x axis) in its tangent plane
-        const y0 = ring[i + 1];
-        const z0 = ring[i + 2];
-        const y = (y0 * cosR + z0 * sinR) * grabScale;
-        const z = (z0 * cosR - y0 * sinR) * grabScale;
-        const xr = x * cosT - z * sinT;
-        const zr = x * sinT + z * cosT;
-        let lon = lonT + Math.atan2(y, xr) * R2D;
+        const p = move(ring[i], ring[i + 1], ring[i + 2]);
         // keep each ring continuous across ±180° (MapLibre wraps lon > 180 fine)
-        if (lon - prevLon > 180) lon -= 360;
-        else if (prevLon - lon > 180) lon += 360;
-        prevLon = lon;
-        out[j] = [lon, Math.atan2(zr, Math.hypot(xr, y)) * R2D];
+        if (p[0] - prevLon > 180) p[0] -= 360;
+        else if (prevLon - p[0] > 180) p[0] += 360;
+        prevLon = p[0];
+        out[j] = p;
       }
       return out;
     }),
   );
 }
 
-/** Lines that travel with a place (a ski resort's runs and lifts), held in
- *  the place's centroid frame like its outline, so they move and turn with it
+/** A lon/lat point as a unit vector in `center`'s frame (see toLocal). */
+function localPoint([lon, lat]: [number, number], center: [number, number]): [number, number, number] {
+  const l = (lon - center[0]) * D2R;
+  const cp = Math.cos(lat * D2R);
+  const px = cp * Math.cos(l);
+  const pz = Math.sin(lat * D2R);
+  const cos0 = Math.cos(center[1] * D2R);
+  const sin0 = Math.sin(center[1] * D2R);
+  return [px * cos0 + pz * sin0, cp * Math.sin(l), pz * cos0 - px * sin0];
+}
+
+/** Each part's pose when the whole place is put down at `at`, unturned:
+ *  every part where the shared move takes its own centroid, so the parts keep
+ *  their real arrangement until one is moved on its own. */
+export function groupPoses(place: Place, at: [number, number]): Pose[] {
+  const [lonT, latT] = clampPlacement(place, at);
+  const pinned = place.latRange[0] === place.latRange[1];
+  const move = mover(latT, lonT, 1, 0);
+  return place.partFrames.map((f) => {
+    const p: [number, number] = pinned
+      ? [f.center[0] + lonT - place.center[0], f.center[1]]
+      : move(...localPoint(f.center, place.center));
+    return { at: clampPlacement(f, p), rotation: 0 };
+  });
+}
+
+/** Where the rotate knob attaches: the point of the outline straight "up"
+ *  from the centroid in the part's own frame (its top edge along its own
+ *  north axis), moved with the part. It turns with the outline, so the knob
+ *  keeps a fixed distance from the piece at any angle. */
+export function rotateAnchor(frame: Frame, pose: Pose): [number, number] {
+  let top = 0;
+  let any = false;
+  let maxZ = 0;
+  for (const poly of frame.local)
+    for (const ring of poly)
+      for (let i = 0; i + 5 < ring.length; i += 3) {
+        // Gnomonic coordinates, where the "up" ray is the line y = 0, z > 0.
+        // (Past ~87° from the centroid they blow up; such a vertex can't be
+        // the near edge anyway.)
+        if (ring[i] < 0.05 || ring[i + 3] < 0.05) continue;
+        const y1 = ring[i + 1] / ring[i];
+        const z1 = ring[i + 2] / ring[i];
+        const y2 = ring[i + 4] / ring[i + 3];
+        const z2 = ring[i + 5] / ring[i + 3];
+        if (z1 > maxZ) maxZ = z1;
+        if ((y1 <= 0) === (y2 <= 0)) continue;
+        const z = z1 + (y1 / (y1 - y2)) * (z2 - z1);
+        if (z > top) {
+          top = z;
+          any = true;
+        }
+      }
+  // A centroid outside its own outline (a crescent) has no crossing above
+  // it: use the outline's northmost reach instead.
+  const g = any ? top : maxZ;
+  const x = 1 / Math.hypot(1, g);
+  const [lonT, latT] = clampPlacement(frame, pose.at);
+  return mover(latT, lonT, 1, pose.rotation)(x, 0, g * x);
+}
+
+/** Lines that travel with a part (a ski resort's runs and lifts), held in
+ *  the part's centroid frame like its outline, so they move and turn with it
  *  exactly. */
 export interface LocalLines {
   local: LocalRings;
   home: Feature<PlaceGeometry>;
 }
-export function localLines(place: Place, lines: Position[][]): LocalLines {
+export function localLines(frame: Frame, lines: Position[][]): LocalLines {
   const geometry: MultiPolygon = { type: "MultiPolygon", coordinates: [lines] };
   return {
-    local: toLocal(geometry, place.center),
+    local: toLocal(geometry, frame.center),
     home: { type: "Feature", geometry, properties: {} },
   };
 }
 export function placeLines(
-  place: Place,
+  frame: Frame,
   lines: LocalLines,
-  at: [number, number],
+  pose: Pose,
   grabScale = 1,
-  rotation = 0,
 ): Position[][] {
-  return placeRings(place, lines.local, lines.home, at, grabScale, rotation)[0] ?? [];
+  return placeRings(frame, lines.local, lines.home, pose.at, grabScale, pose.rotation)[0] ?? [];
 }
 
-/** A place pinned in latitude (it spans nearly pole to pole) only slides, so
+/** A part pinned in latitude (it spans nearly pole to pole) only slides, so
  *  it can't turn either. */
-export function canRotate(place: Place): boolean {
-  return place.latRange[0] !== place.latRange[1];
+export function canRotate(frame: Frame): boolean {
+  return frame.latRange[0] !== frame.latRange[1];
 }
 
 /** A latitude-pinned place moved east–west only. That move is exact as a plain
@@ -428,20 +507,22 @@ function slideTo(home: Feature<PlaceGeometry>, dLon: number): Position[][][] {
 /** Map features for one side, each part in its own color: a fill per part
  *  (`role: "fill"`) and its outline as lines (`role: "line"`), split where a
  *  fictional map's edge runs so those stretches can draw dashed (`open`).
- *  `at` omitted = the place at home (Y); given = rotated there (X), turned
- *  `rotation` degrees clockwise about its own centroid. */
+ *  `poses` omitted = the place at home (Y); given = each part moved to its
+ *  own pose (X). `lifted` is the part being held, drawn a hair larger. */
 export function placeFeatures(
   place: Place,
   colors: SpanColor[],
-  at?: [number, number],
-  grabScale = 1,
-  rotation = 0,
+  poses?: Pose[],
+  lifted?: { index: number; scale: number },
 ): FeatureCollection {
   const features: Feature[] = [];
   place.parts.forEach((part, i) => {
     const color = colors[i];
-    const coords = at
-      ? placeRings(place, place.partLocal[i], place.partFeatures[i], at, grabScale, rotation)
+    const f = place.partFrames[i];
+    const pose = poses?.[i];
+    const scale = lifted?.index === i ? lifted.scale : 1;
+    const coords = pose
+      ? placeRings(f, f.local, f.home, pose.at, scale, pose.rotation)
       : toMultiPolygonCoords(place.partFeatures[i].geometry);
     const props = { part: part.id, fill: color?.fill, line: color?.line };
     features.push({

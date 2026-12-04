@@ -20,12 +20,13 @@ import { FIT_MAX_ZOOM, mapStyleUrl } from "@/lib/map";
 import {
   buildFromParts,
   featureBounds,
+  groupPoses,
   placeFeatures,
   readout,
   unionBounds,
   type Bounds,
 } from "@/lib/geo";
-import type { Place, PlaceGeometry, PlacePart } from "@/lib/types";
+import type { Place, PlaceGeometry, PlacePart, Pose } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { loadedWorld, worldAttribution, worldStyle } from "@/lib/worlds";
 import { WorldCredits } from "@/components/AttributionLine";
@@ -77,9 +78,10 @@ function HomeInner() {
   const [reference, setReference] = useState<Place | null>(null);
   const [target, setTarget] = useState<Place | null>(null);
   const [colors, setColors] = useState<ReadoutColors>(NO_COLORS);
-  const [placement, setPlacement] = useState<[number, number] | null>(null);
-  // X turned about its own centroid (click X, then drag the knob).
-  const [rotation, setRotation] = useState(0);
+  // Where each part of X sits and how it's turned, by part id: every part is
+  // dragged (and, focused, turned) on its own. A part without an entry is put
+  // where the whole place would land on Y's center, unturned.
+  const [poses, setPoses] = useState<Record<string, Pose>>({});
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [resetKey, setResetKey] = useState(0);
   // The camera has left the home globe (panned, or zoomed away from it).
@@ -89,8 +91,7 @@ function HomeInner() {
     setReference(null);
     setTarget(null);
     setColors(NO_COLORS);
-    setPlacement(null);
-    setRotation(0);
+    setPoses({});
     setProjection("globe");
     setResetKey((k) => k + 1);
   }
@@ -118,15 +119,18 @@ function HomeInner() {
     );
   }
 
-  // Any new selection re-centers the familiar place (X) onto the new place (Y),
-  // and assigns/keeps that side's session color.
+  // A new familiar place (X) lands on the new place (Y); parts already placed
+  // stay where they were put. A new Y re-centers all of X on it. Each side
+  // gets or keeps its session colors.
   function selectReference(parts: PlacePart[]) {
-    if (!parts.length) return;
+    if (!parts.length) {
+      setReference(null);
+      recolor(null, target);
+      return;
+    }
     const p = buildFromParts(parts);
     setReference(p);
     recolor(p, target);
-    setPlacement((target ?? p).center);
-    setRotation(0);
     flatIfFictional(p, !!target && !target.world);
   }
   function selectTarget(parts: PlacePart[]) {
@@ -134,9 +138,14 @@ function HomeInner() {
     const p = buildFromParts(parts);
     setTarget(p);
     recolor(reference, p);
-    setPlacement(p.center);
+    setPoses({});
     flatIfFictional(p, false);
     if (!p.world && reference) flatIfFictional(reference, true);
+  }
+  // A focused part removed from the map (Backspace): out of the sentence too.
+  function removeReferencePart(id: string) {
+    if (!reference) return;
+    selectReference(reference.parts.filter((x) => x.id !== id));
   }
   // A place's detailed outline replaced its preview. Same place, same color,
   // same placement and framing; only the outline sharpens. Functional updates,
@@ -156,8 +165,7 @@ function HomeInner() {
     setReference(target);
     setTarget(reference);
     recolor(target, reference);
-    setPlacement(reference.center);
-    setRotation(0);
+    setPoses({});
   }
 
   // The map on screen: the target's world, or with no target the familiar
@@ -172,12 +180,19 @@ function HomeInner() {
   const credits = useMemo(() => (world ? worldAttribution(world) : []), [world]);
   const shownProjection = world ? "mercator" : projection;
 
+  // X's parts in order, each at its own pose or its share of the whole
+  // place's landing spot on Y.
+  const referencePoses = useMemo<Pose[] | null>(() => {
+    if (!reference) return null;
+    const home = groupPoses(reference, (target ?? reference).center);
+    return reference.parts.map((p, i) => poses[p.id] ?? home[i]);
+  }, [reference, target, poses]);
   const referenceData = useMemo(
     () =>
-      reference && placement
-        ? placeFeatures(reference, colors.reference, placement, 1, rotation)
+      reference && referencePoses
+        ? placeFeatures(reference, colors.reference, referencePoses)
         : null,
-    [reference, colors, placement, rotation],
+    [reference, colors, referencePoses],
   );
   const targetData = useMemo(
     () => (target ? placeFeatures(target, colors.target) : null),
@@ -185,8 +200,8 @@ function HomeInner() {
   );
   const skiTarget = useMemo(() => skiHome(target), [target]);
   const skiReference = useMemo(
-    () => skiPlaced(reference, placement, 1, rotation),
-    [reference, placement, rotation],
+    () => skiPlaced(reference, referencePoses),
+    [reference, referencePoses],
   );
 
   const fitKey = `${reference?.id ?? ""}|${target?.id ?? ""}`;
@@ -225,10 +240,9 @@ function HomeInner() {
         skiReference={skiReference}
         colors={colors}
         referencePlace={reference}
-        placement={placement}
-        onDrag={setPlacement}
-        rotation={rotation}
-        onRotate={setRotation}
+        poses={referencePoses}
+        onPose={(id, pose) => setPoses((all) => ({ ...all, [id]: pose }))}
+        onRemovePart={removeReferencePart}
         fitBounds={fitBounds}
         fitKey={fitKey}
         projection={shownProjection}
@@ -314,7 +328,7 @@ function HomeInner() {
 
       {/* Composer: top-center. Desktop keeps the original size; mobile scales
           down (see PlaceComposer + the padding below). */}
-      <div className="absolute left-1/2 top-4 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 sm:max-w-[min(52rem,calc(100vw-15rem))]">
+      <div data-composer-card className="absolute left-1/2 top-4 z-30 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 sm:max-w-[min(52rem,calc(100vw-15rem))]">
         <Glass
           clip={false}
           className="span-elastic group rounded-[1.75rem] px-4 py-3 sm:px-6 sm:py-3.5"
