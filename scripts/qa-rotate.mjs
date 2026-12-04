@@ -83,6 +83,14 @@ for (let i = 1; i <= 18; i++) {
   await page.mouse.move(cx + Math.sin(a) * r, cy - Math.cos(a) * r);
 }
 await page.waitForTimeout(100);
+// Mid-drag the knob stays glued 22 px past the outline, at its stem's end
+// (a pressed-state scale once threw it toward the corner).
+const gap = await page.evaluate(() => {
+  const k = document.querySelector('[role="slider"][aria-label^="Rotate"]').getBoundingClientRect();
+  const line = document.querySelector("svg line");
+  return Math.hypot(k.x + k.width / 2 - Number(line.getAttribute("x1")), k.y + k.height / 2 - Number(line.getAttribute("y1")));
+});
+check(Math.abs(gap - 22) < 1.5, "mid-drag the knob holds its distance from the outline", `${gap.toFixed(1)} px`);
 await page.screenshot({ path: `${out}/2-turning.png` });
 await page.mouse.up();
 await page.waitForTimeout(400);
