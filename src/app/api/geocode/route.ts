@@ -1,4 +1,5 @@
 import type { Geometry, MultiPolygon, Polygon } from "geojson";
+import { isAreaGeometry, NOMINATIM, PREVIEW_THRESHOLD, USER_AGENT } from "@/lib/osm";
 import { worldRegion } from "@/lib/worldRegions";
 
 /** Proxy OpenStreetMap Nominatim:
@@ -18,21 +19,24 @@ export interface GeocodeResult {
   detail: string;
   /** addresstype/class for a small badge, e.g. "city", "country". */
   kind: string;
-  /** Polygon/MultiPolygon if this place has a usable boundary, else null. */
+  /** Polygon/MultiPolygon if this place has a usable boundary, else null.
+   *  From search this is a coarse preview (see PREVIEW_THRESHOLD); the full
+   *  outline comes from /api/boundary on pick. */
   geometry: Polygon | MultiPolygon | null;
   /** Whether selection should clip this Nominatim boundary to land. */
   needsLandClip: boolean;
+  /** OSM ref ("R13816239") for fetching the detailed boundary. */
+  osm?: string;
+  /** Bounding-box diagonal in degrees; sets how detailed that fetch is. */
+  diag?: number;
   /** Set for places in a fictional world. Their geometry loads with the world
    *  on pick, so `geometry` is null in search results. */
   world?: { id: string; name: string; franchiseShort: string };
+  /** Set for ski resorts (static dataset, see src/lib/ski.ts). Their outline
+   *  loads with the resort file on pick, so `geometry` is null here. */
+  ski?: { id: string; passes: ("ikon" | "epic")[] };
 }
 
-// Nominatim's policy requires identifying contact info and blocks fake/example
-// contacts (an "example.com" UA gets a hard 403). Point this at the real repo
-// or a contact URL before deploying.
-const USER_AGENT = "Onto/0.1 (https://github.com/shaunlatip/onto)";
-
-const NOMINATIM = "https://nominatim.openstreetmap.org/search";
 
 // Small in-memory cache (per server instance). Nominatim asks for ≤1 req/s;
 // debounce + this cache keep us well under for a portfolio tool.
@@ -42,13 +46,11 @@ const SEARCH_HEADERS = {
   "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
 };
 
-function isAreaGeometry(g: Geometry | undefined): g is Polygon | MultiPolygon {
-  return !!g && (g.type === "Polygon" || g.type === "MultiPolygon");
-}
-
 interface NominatimItem {
   osm_type?: string;
   osm_id?: number;
+  /** [south, north, west, east] as strings. */
+  boundingbox?: string[];
   display_name?: string;
   name?: string;
   type?: string;
@@ -80,12 +82,10 @@ export async function GET(req: Request) {
   const key = q.toLowerCase();
   if (cache.has(key)) return resultsResponse(cache.get(key)!);
 
-  const url = new URL(NOMINATIM);
+  const url = new URL(`${NOMINATIM}/search`);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("polygon_geojson", "1");
-  // light server-side simplification only; client adapts tolerance to feature
-  // size so small lakes stay smooth instead of jagged.
-  url.searchParams.set("polygon_threshold", "0.0006");
+  url.searchParams.set("polygon_threshold", String(PREVIEW_THRESHOLD));
   url.searchParams.set("addressdetails", "1");
   url.searchParams.set("limit", "6");
   url.searchParams.set("q", q);
@@ -107,6 +107,12 @@ export async function GET(req: Request) {
     const label = it.display_name ?? it.name ?? "Unknown";
     const raw = isAreaGeometry(it.geojson) ? it.geojson : null;
     const shortLabel = it.name ?? label.split(",")[0]?.trim() ?? label;
+    const [s, n, w, e] = (it.boundingbox ?? []).map(Number);
+    const diag = Math.hypot(e - w, n - s);
+    const osm =
+      it.osm_type && it.osm_id
+        ? `${it.osm_type[0].toUpperCase()}${it.osm_id}`
+        : undefined;
     return {
       id: `${it.osm_type ?? "n"}${it.osm_id ?? label}`,
       label,
@@ -115,6 +121,7 @@ export async function GET(req: Request) {
       kind: it.addresstype ?? it.type ?? it.class ?? "place",
       geometry: raw,
       needsLandClip: !!raw,
+      ...(raw && osm && diag > 0 ? { osm, diag } : {}),
     };
   });
 

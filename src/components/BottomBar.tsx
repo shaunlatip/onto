@@ -5,7 +5,7 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { Glass } from "@/components/Glass";
 import { ReadoutContent } from "@/components/Readout";
 import { useGlass } from "@/components/GlassConfig";
-import type { SpanColor } from "@/lib/colors";
+import type { ReadoutColors } from "@/components/Readout";
 import type { Readout as ReadoutData } from "@/lib/geo";
 import { cn } from "@/lib/utils";
 
@@ -48,8 +48,7 @@ interface BottomBarProps {
   canReset: boolean;
   resetLabel: string;
   readout: ReadoutData | null;
-  referenceColor: SpanColor;
-  targetColor: SpanColor;
+  readoutColors: ReadoutColors;
 }
 
 /** Mobile-only. One glass pill at the bottom-center that fuses the comparison
@@ -65,8 +64,7 @@ export default function BottomBar({
   canReset,
   resetLabel,
   readout,
-  referenceColor,
-  targetColor,
+  readoutColors,
 }: BottomBarProps) {
   const { setOpen } = useGlass();
   const [isFull, setIsFull] = useState(false);
@@ -199,8 +197,7 @@ export default function BottomBar({
           <div className="min-w-0 text-left">
             <ReadoutContent
               data={readout}
-              referenceColor={referenceColor}
-              targetColor={targetColor}
+              colors={readoutColors}
               variant="bar"
             />
           </div>

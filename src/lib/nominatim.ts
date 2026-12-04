@@ -2,6 +2,7 @@ import type { GeocodeResult } from "@/app/api/geocode/route";
 import { searchMetros } from "./metros";
 import { searchRegions } from "./regions";
 import { CURATED_PLACES } from "./places";
+import { searchSki } from "./ski";
 import { searchWorlds } from "./worlds";
 
 export type { GeocodeResult };
@@ -15,12 +16,13 @@ export async function geocode(
   q: string,
   signal: AbortSignal,
 ): Promise<GeocodeResult[]> {
-  const [extras, fiction, nominatim] = await Promise.all([
+  const [extras, fiction, ski, nominatim] = await Promise.all([
     Promise.all([searchRegions(q), searchMetros(q)]).then(([a, b]) => [
       ...a,
       ...b,
     ]),
     searchWorlds(q),
+    searchSki(q),
     fetchNominatim(q, signal),
   ]);
   // Only a curated REGION suppresses an identical-named OSM hit (we don't want
@@ -34,10 +36,23 @@ export async function geocode(
   );
   // Fictional names that start with the query lead ("Vice" → Vice City); looser
   // fictional matches trail the real world, so "Miami" stays about Miami.
+  // Ski resorts follow the same rule: "Vail" lists Vail the resort beside
+  // Vail the town. OSM's own copy of a resort's ski area drops out, since the
+  // dataset's has runs, lifts and stats.
+  const resortNames = new Set(
+    ski.strong.map((s) => s.shortLabel.toLowerCase()),
+  );
+  const isOsmSkiDupe = (n: GeocodeResult) =>
+    /^(winter_sports|ski|resort)$/.test(n.kind) &&
+    resortNames.has(n.shortLabel.toLowerCase());
   return [
     ...fiction.strong,
+    ...ski.strong,
     ...extras,
-    ...nominatim.filter((n) => !regionNames.has(n.shortLabel.toLowerCase())),
+    ...nominatim.filter(
+      (n) => !regionNames.has(n.shortLabel.toLowerCase()) && !isOsmSkiDupe(n),
+    ),
+    ...ski.weak,
     ...fiction.weak,
   ];
 }
@@ -46,12 +61,14 @@ async function fetchNominatim(
   q: string,
   signal: AbortSignal,
 ): Promise<GeocodeResult[]> {
-  const key = q.toLowerCase();
+  // Nominatim ignores case and extra spaces, so the request does too: "Paris"
+  // and "paris " share one CDN entry and one function call.
+  const key = q.trim().toLowerCase().replace(/\s+/g, " ");
   const cached = clientCache.get(key);
   if (cached) return cached;
 
   try {
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, {
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(key)}`, {
       signal,
     });
     if (!res.ok) return curatedFallback(q);

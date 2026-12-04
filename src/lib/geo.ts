@@ -1,10 +1,12 @@
 import { area, bbox, centroid, featureCollection, union } from "@turf/turf";
 import type {
   Feature,
+  FeatureCollection,
   MultiPolygon,
   Polygon,
   Position,
 } from "geojson";
+import type { SpanColor } from "./colors";
 import type { LocalRings, Place, PlaceGeometry, PlacePart } from "./types";
 import { smoothGeometry } from "./smooth.mjs";
 import { cleanShape } from "./shape.mjs";
@@ -215,6 +217,22 @@ export function buildFromParts(parts: PlacePart[]): Place {
 
   const local = toLocal(feature.geometry, c);
 
+  // Each part's own outline, in the same frame as the union, so parts drawn
+  // in their own colors still move as one shape.
+  const partFeatures: Feature<PlaceGeometry>[] =
+    parts.length === 1
+      ? [feature]
+      : cleaned.map((g) => ({
+          type: "Feature",
+          geometry: densify(smoothGeometry(g) as PlaceGeometry),
+          properties: {},
+        }));
+  const partLocal =
+    parts.length === 1 ? [local] : partFeatures.map((f) => toLocal(f.geometry, c));
+  const partOpen = parts.map((p, i) =>
+    p.open?.length ? openSegments(partFeatures[i].geometry, p.open) : null,
+  );
+
   return {
     id: parts.map((p) => p.id).join("+"),
     label: parts.map((p) => p.label).join(" + "),
@@ -228,8 +246,58 @@ export function buildFromParts(parts: PlacePart[]): Place {
     lengthKm: longestSpanKm(local),
     feature,
     local,
+    partFeatures,
+    partLocal,
+    partOpen,
     latRange: latRangeOf(local, c[1]),
   };
+}
+
+/** Ray-cast point-in-ring, in lon/lat. */
+function inRing(x: number, y: number, ring: Position[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];
+    const [xj, yj] = ring[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Flag each outline segment whose midpoint lies in one of the world's open
+ *  zones (where its map stops rather than meets the sea). */
+function openSegments(geom: PlaceGeometry, zones: Position[][]): Uint8Array[][] | null {
+  const boxes = zones.map((z) => {
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (const [x, y] of z) {
+      if (x < w) w = x;
+      if (x > e) e = x;
+      if (y < s) s = y;
+      if (y > n) n = y;
+    }
+    return [w, s, e, n];
+  });
+  let any = false;
+  const flags = toMultiPolygonCoords(geom).map((poly) =>
+    poly.map((ring) => {
+      const f = new Uint8Array(ring.length);
+      for (let i = 0; i < ring.length - 1; i++) {
+        const x = (ring[i][0] + ring[i + 1][0]) / 2;
+        const y = (ring[i][1] + ring[i + 1][1]) / 2;
+        for (let k = 0; k < zones.length; k++) {
+          const b = boxes[k];
+          if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+          if (inRing(x, y, zones[k])) {
+            f[i] = 1;
+            any = true;
+            break;
+          }
+        }
+      }
+      return f;
+    }),
+  );
+  return any ? flags : null;
 }
 
 /** Single-part convenience (curated fixtures, QA scripts). */
@@ -265,20 +333,45 @@ export function placeOverlay(
   target: [number, number],
   grabScale = 1,
 ): Feature<MultiPolygon> {
+  return {
+    type: "Feature",
+    geometry: {
+      type: "MultiPolygon",
+      coordinates: placeRings(place, place.local, place.feature, target, grabScale),
+    },
+    properties: {},
+  };
+}
+
+/** One outline (the union, or one part) rotated to `target`. */
+function placeRings(
+  place: Place,
+  local: LocalRings,
+  home: Feature<PlaceGeometry>,
+  target: [number, number],
+  grabScale: number,
+  rotation = 0,
+): Position[][][] {
   const [lonT, latT] = clampPlacement(place, target);
-  if (place.latRange[0] === place.latRange[1]) return slideTo(place, lonT);
+  if (place.latRange[0] === place.latRange[1])
+    return slideTo(home, lonT - place.center[0]);
   const cosT = Math.cos(latT * D2R);
   const sinT = Math.sin(latT * D2R);
-
-  const coordinates: Position[][][] = place.local.map((poly) =>
+  // Turn about the centroid (the +x axis) first: clockwise as seen from above,
+  // so north swings toward east. Still a rotation of the sphere, so still exact.
+  const cosR = Math.cos(rotation * D2R);
+  const sinR = Math.sin(rotation * D2R);
+  return local.map((poly) =>
     poly.map((ring) => {
       const out: Position[] = new Array(ring.length / 3);
       let prevLon = lonT;
       for (let i = 0, j = 0; i < ring.length; i += 3, j++) {
         const x = ring[i];
         // lift: scale the offset from the centroid (the +x axis) in its tangent plane
-        const y = ring[i + 1] * grabScale;
-        const z = ring[i + 2] * grabScale;
+        const y0 = ring[i + 1];
+        const z0 = ring[i + 2];
+        const y = (y0 * cosR + z0 * sinR) * grabScale;
+        const z = (z0 * cosR - y0 * sinR) * grabScale;
         const xr = x * cosT - z * sinT;
         const zr = x * sinT + z * cosT;
         let lon = lonT + Math.atan2(y, xr) * R2D;
@@ -291,29 +384,107 @@ export function placeOverlay(
       return out;
     }),
   );
+}
 
+/** Lines that travel with a place (a ski resort's runs and lifts), held in
+ *  the place's centroid frame like its outline, so they move and turn with it
+ *  exactly. */
+export interface LocalLines {
+  local: LocalRings;
+  home: Feature<PlaceGeometry>;
+}
+export function localLines(place: Place, lines: Position[][]): LocalLines {
+  const geometry: MultiPolygon = { type: "MultiPolygon", coordinates: [lines] };
   return {
-    type: "Feature",
-    geometry: { type: "MultiPolygon", coordinates },
-    properties: {},
+    local: toLocal(geometry, place.center),
+    home: { type: "Feature", geometry, properties: {} },
   };
+}
+export function placeLines(
+  place: Place,
+  lines: LocalLines,
+  at: [number, number],
+  grabScale = 1,
+  rotation = 0,
+): Position[][] {
+  return placeRings(place, lines.local, lines.home, at, grabScale, rotation)[0] ?? [];
+}
+
+/** A place pinned in latitude (it spans nearly pole to pole) only slides, so
+ *  it can't turn either. */
+export function canRotate(place: Place): boolean {
+  return place.latRange[0] !== place.latRange[1];
 }
 
 /** A latitude-pinned place moved east–west only. That move is exact as a plain
  *  longitude shift, and unlike the rotation it keeps a ring's run along the
  *  pole (every vertex the same point in 3D) intact. */
-function slideTo(place: Place, lon: number): Feature<MultiPolygon> {
-  const dLon = lon - place.center[0];
-  return {
-    type: "Feature",
-    geometry: {
-      type: "MultiPolygon",
-      coordinates: toMultiPolygonCoords(place.feature.geometry).map((poly) =>
-        poly.map((ring) => ring.map(([x, y]) => [x + dLon, y])),
-      ),
-    },
-    properties: {},
-  };
+function slideTo(home: Feature<PlaceGeometry>, dLon: number): Position[][][] {
+  return toMultiPolygonCoords(home.geometry).map((poly) =>
+    poly.map((ring) => ring.map(([x, y]) => [x + dLon, y])),
+  );
+}
+
+/** Map features for one side, each part in its own color: a fill per part
+ *  (`role: "fill"`) and its outline as lines (`role: "line"`), split where a
+ *  fictional map's edge runs so those stretches can draw dashed (`open`).
+ *  `at` omitted = the place at home (Y); given = rotated there (X), turned
+ *  `rotation` degrees clockwise about its own centroid. */
+export function placeFeatures(
+  place: Place,
+  colors: SpanColor[],
+  at?: [number, number],
+  grabScale = 1,
+  rotation = 0,
+): FeatureCollection {
+  const features: Feature[] = [];
+  place.parts.forEach((part, i) => {
+    const color = colors[i];
+    const coords = at
+      ? placeRings(place, place.partLocal[i], place.partFeatures[i], at, grabScale, rotation)
+      : toMultiPolygonCoords(place.partFeatures[i].geometry);
+    const props = { part: part.id, fill: color?.fill, line: color?.line };
+    features.push({
+      type: "Feature",
+      geometry: { type: "MultiPolygon", coordinates: coords },
+      properties: { ...props, role: "fill" },
+    });
+    const flags = place.partOpen[i];
+    if (!flags) {
+      features.push({
+        type: "Feature",
+        geometry: { type: "MultiLineString", coordinates: coords.flat() },
+        properties: { ...props, role: "line", open: false },
+      });
+      return;
+    }
+    // Runs of segments with the same flag become one line each.
+    const solid: Position[][] = [];
+    const dashed: Position[][] = [];
+    coords.forEach((poly, p) =>
+      poly.forEach((ring, r) => {
+        const f = flags[p]?.[r];
+        let run: Position[] = [ring[0]];
+        for (let k = 0; k < ring.length - 1; k++) {
+          const open = f?.[k] === 1;
+          const nextOpen = f?.[k + 1] === 1;
+          run.push(ring[k + 1]);
+          if (k === ring.length - 2 || open !== nextOpen) {
+            (open ? dashed : solid).push(run);
+            run = [ring[k + 1]];
+          }
+        }
+      }),
+    );
+    for (const [lines, open] of [[solid, false], [dashed, true]] as const)
+      if (lines.length)
+        features.push({
+          type: "Feature",
+          geometry: { type: "MultiLineString", coordinates: lines },
+          properties: { ...props, role: "line", open },
+        });
+  });
+  return { type: "FeatureCollection", features };
 }
 
 /** Web-Mercator-safe bounds: latitudes clamped so fitBounds never throws. */

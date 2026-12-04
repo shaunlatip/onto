@@ -8,8 +8,12 @@ import Map, {
   type MapLayerTouchEvent,
   type MapRef,
 } from "react-map-gl/maplibre";
-import type { GeoJSONSource, StyleSpecification } from "maplibre-gl";
-import type { Feature } from "geojson";
+import type {
+  ExpressionSpecification,
+  GeoJSONSource,
+  StyleSpecification,
+} from "maplibre-gl";
+import type { FeatureCollection } from "geojson";
 import {
   ACCENTS,
   FIT_PADDING,
@@ -19,15 +23,18 @@ import {
 } from "@/lib/map";
 import BottomBar from "@/components/BottomBar";
 import MapControls from "@/components/MapControls";
+import RotateHandle from "@/components/RotateHandle";
+import { skiPlaced } from "@/lib/ski";
 import {
   clampBounds,
+  canRotate,
   clampPlacement,
-  placeOverlay,
+  placeFeatures,
   type Bounds,
   type Readout,
 } from "@/lib/geo";
 import { prefetchTilesForBounds } from "@/lib/tilePrefetch";
-import type { SpanColor } from "@/lib/colors";
+import type { ReadoutColors } from "@/components/Readout";
 import type { Place } from "@/lib/types";
 
 interface SpanMapProps {
@@ -38,18 +45,24 @@ interface SpanMapProps {
   fictional: boolean;
   /** Cap on how far a fit zooms in (game maps need to go deeper). */
   fitMaxZoom: number;
-  /** Y — the new place, drawn static at its real location. */
-  targetFeature: Feature | null;
-  targetColor: SpanColor;
+  /** Y — the new place, drawn static at its real location, each part in its
+   *  own color (see placeFeatures). */
+  targetData: FeatureCollection | null;
   /** X — the familiar place, displayed overlay at true size. */
-  referenceFeature: Feature | null;
-  referenceColor: SpanColor;
+  referenceData: FeatureCollection | null;
+  /** Ski resorts' runs and lifts: Y's at home, X's carried with X. */
+  skiTarget: FeatureCollection | null;
+  skiReference: FeatureCollection | null;
   /** Needed to recompute the overlay imperatively during drag. */
   referencePlace: Place | null;
   /** Current centroid of X — used so a grab doesn't snap the shape to the cursor. */
   placement: [number, number] | null;
   /** Commit a new placement (centroid lng/lat) on drag release. */
   onDrag: (target: [number, number]) => void;
+  /** X's turn about its own centroid, degrees clockwise. */
+  rotation: number;
+  /** Commit a turn (on release of the rotate knob, or per key press). */
+  onRotate: (deg: number) => void;
   /** Bounds to frame; only re-applied when `fitKey` changes (not during drag). */
   fitBounds: Bounds | null;
   fitKey: string;
@@ -69,7 +82,36 @@ interface SpanMapProps {
   onViewMovedChange: (moved: boolean) => void;
   /** Comparison numbers; rendered fused with the kebab in the bottom bar. */
   readout: Readout | null;
+  /** Each side's part colors, in part order (map, drag and readout names). */
+  colors: ReadoutColors;
 }
+
+const isFill: ExpressionSpecification = ["==", ["get", "role"], "fill"];
+const lineOf = (open: boolean): ExpressionSpecification => [
+  "all",
+  ["==", ["get", "role"], "line"],
+  ["==", ["get", "open"], open],
+];
+/** Where a fictional map just stops, its outline is a map edge, not a coast. */
+const OPEN_DASH = [1.5, 2];
+
+function setReferenceLineWidth(
+  map: ReturnType<MapRef["getMap"]>,
+  width: number,
+) {
+  for (const id of ["reference-line", "reference-line-open"])
+    if (map.getLayer(id)) map.setPaintProperty(id, "line-width", width);
+}
+
+const SKI_TARGET = "ski-target";
+const SKI_REFERENCE = "ski-reference";
+/** Thin at resort-overview zoom, a real trail width up close. */
+const RUN_WIDTH: ExpressionSpecification = [
+  "interpolate", ["exponential", 1.6], ["zoom"], 9, 0.5, 12, 1.2, 15, 2.6, 17, 4,
+];
+const LIFT_WIDTH: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"], 9, 0.6, 13, 1.1, 16, 1.8,
+];
 
 const REFERENCE_SOURCE = "reference";
 const REFERENCE_FILL = "reference-fill";
@@ -86,13 +128,15 @@ export default function SpanMap({
   mapStyle,
   fictional,
   fitMaxZoom,
-  targetFeature,
-  targetColor,
-  referenceFeature,
-  referenceColor,
+  targetData,
+  referenceData,
+  skiTarget,
+  skiReference,
   referencePlace,
   placement,
   onDrag,
+  rotation,
+  onRotate,
   fitBounds,
   fitKey,
   projection,
@@ -103,6 +147,7 @@ export default function SpanMap({
   resetLabel,
   onViewMovedChange,
   readout,
+  colors,
 }: SpanMapProps) {
   const mapRef = useRef<MapRef>(null);
   const dragging = useRef(false);
@@ -126,13 +171,83 @@ export default function SpanMap({
   const grabOffset = useRef<[number, number]>([0, 0]);
   const onDragRef = useRef(onDrag);
   const referencePlaceRef = useRef(referencePlace);
+  const colorsRef = useRef(colors.reference);
   const placementRef = useRef(placement);
+  const rotationRef = useRef(rotation);
+  // X as currently drawn, including mid-drag and mid-turn frames.
+  const shownRef = useRef<FeatureCollection | null>(referenceData);
   useEffect(() => {
     onDragRef.current = onDrag;
     referencePlaceRef.current = referencePlace;
+    colorsRef.current = colors.reference;
     placementRef.current = placement;
+    rotationRef.current = rotation;
+    shownRef.current = referenceData;
     onViewMovedChangeRef.current = onViewMovedChange;
   });
+
+  // Click X (without dragging it) to focus it: a knob appears to turn it.
+  // Clicking anywhere else, Escape, or picking another place lets go. Stored
+  // as the focused place's id, so a new pick is unfocused without an effect.
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const focused =
+    !!referencePlace &&
+    focusedId === referencePlace.id &&
+    !!referenceData &&
+    canRotate(referencePlace);
+  useEffect(() => {
+    if (!focused) return;
+    const map = mapRef.current?.getMap();
+    if (map?.getLayer(REFERENCE_FILL))
+      setReferenceLineWidth(map, ACCENTS.reference.lineWidth + 0.75);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFocusedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      // On unmount the map may already be removed (no style left to ask).
+      if (map?.style && map.getLayer(REFERENCE_FILL))
+        setReferenceLineWidth(map, ACCENTS.reference.lineWidth);
+    };
+  }, [focused]);
+
+  // The knob reads where X is and how it's drawn right now (drag included).
+  const knobCenter = useCallback((): [number, number] => {
+    const place = referencePlaceRef.current;
+    const at = latestTarget.current ?? placementRef.current ?? place?.center ?? [0, 0];
+    return place ? clampPlacement(place, at) : at;
+  }, []);
+  const knobShape = useCallback(() => shownRef.current, []);
+  /** Redraw X (and its resort's runs and lifts) for one drag or turn frame,
+   *  straight to the sources: no React render per frame. */
+  const paintReference = useCallback(
+    (
+      map: ReturnType<MapRef["getMap"]>,
+      place: Place,
+      at: [number, number],
+      grabScale: number,
+      deg: number,
+    ) => {
+      const data = placeFeatures(place, colorsRef.current, at, grabScale, deg);
+      (map.getSource(REFERENCE_SOURCE) as GeoJSONSource | undefined)?.setData(data);
+      shownRef.current = data;
+      const ski = skiPlaced(place, at, grabScale, deg);
+      if (ski) (map.getSource(SKI_REFERENCE) as GeoJSONSource | undefined)?.setData(ski);
+    },
+    [],
+  );
+  const turnLive = useCallback(
+    (deg: number) => {
+      const place = referencePlaceRef.current;
+      const map = mapRef.current?.getMap();
+      if (!place || !map) return;
+      rotationRef.current = deg;
+      const at = latestTarget.current ?? placementRef.current ?? place.center;
+      paintReference(map, place, at, 1, deg);
+    },
+    [paintReference],
+  );
 
   const [loaded, setLoaded] = useState(false);
   const [initialViewState] = useState(() => ({
@@ -188,20 +303,13 @@ export default function SpanMap({
       map.dragPan.disable();
       map.getCanvas().style.cursor = "grabbing";
       // press feedback: redraw in place, a hair larger
-      const lifted = placeOverlay(place, cur, GRAB_SCALE);
-      (
-        map.getSource(REFERENCE_SOURCE) as GeoJSONSource | undefined
-      )?.setData(lifted);
+      paintReference(map, place, cur, GRAB_SCALE, rotationRef.current);
       if (map.getLayer(REFERENCE_FILL)) {
         map.setPaintProperty(REFERENCE_FILL, "fill-opacity", 0.44);
-        map.setPaintProperty(
-          "reference-line",
-          "line-width",
-          ACCENTS.reference.lineWidth + 0.75,
-        );
+        setReferenceLineWidth(map, ACCENTS.reference.lineWidth + 0.75);
       }
     },
-    [],
+    [paintReference],
   );
 
   const moveDrag = useCallback(
@@ -215,13 +323,9 @@ export default function SpanMap({
         lngLat[1] + grabOffset.current[1],
       ]);
       latestTarget.current = target;
-      const displayed = placeOverlay(place, target, GRAB_SCALE);
-      const src = e.target.getSource(REFERENCE_SOURCE) as
-        | GeoJSONSource
-        | undefined;
-      src?.setData(displayed);
+      paintReference(e.target, place, target, GRAB_SCALE, rotationRef.current);
     },
-    [],
+    [paintReference],
   );
 
   // End drag from anywhere (release outside the canvas still counts).
@@ -239,14 +343,12 @@ export default function SpanMap({
             "fill-opacity",
             ACCENTS.reference.fillOpacity,
           );
-          map.setPaintProperty(
-            "reference-line",
-            "line-width",
-            ACCENTS.reference.lineWidth,
-          );
+          setReferenceLineWidth(map, ACCENTS.reference.lineWidth);
         }
       }
       if (latestTarget.current) onDragRef.current(latestTarget.current);
+      // From here the committed placement is the truth again.
+      latestTarget.current = null;
     };
     window.addEventListener("mouseup", end);
     window.addEventListener("touchend", end);
@@ -437,6 +539,12 @@ export default function SpanMap({
     );
   const onMouseMove = (e: MapLayerMouseEvent) =>
     moveDrag(e, [e.lngLat.lng, e.lngLat.lat]);
+  // A click (press and release without moving) on X focuses it; anywhere
+  // else lets go. Fires for taps too.
+  const onClick = (e: MapLayerMouseEvent) => {
+    const hit = e.features?.some((f) => f.layer.id === REFERENCE_FILL);
+    setFocusedId(hit && referencePlace ? referencePlace.id : null);
+  };
   const onTouchStart = (e: MapLayerTouchEvent) =>
     beginDrag(
       e,
@@ -480,13 +588,14 @@ export default function SpanMap({
       // Hold more tiles so revisits / swaps between two places don't re-download.
       maxTileCacheSize={512}
       attributionControl={false}
-      interactiveLayerIds={referenceFeature ? [REFERENCE_FILL] : []}
+      interactiveLayerIds={referenceData ? [REFERENCE_FILL] : []}
       onLoad={onMapLoad}
       onDragStart={onDragStart}
       onMoveStart={onMoveStart}
       onMoveEnd={syncViewMoved}
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
+      onClick={onClick}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onMouseEnter={onMouseEnter}
@@ -499,53 +608,115 @@ export default function SpanMap({
     >
       {/* Attribution lives at the bottom of the Onto menu instead of on the map
           — see AttributionLine in GlassControls / SettingsSheet. */}
-      {targetFeature && (
-        <Source id="target" type="geojson" data={targetFeature}>
+      {targetData && (
+        <Source id="target" type="geojson" data={targetData}>
           <Layer
             id="target-fill"
             type="fill"
+            filter={isFill}
             paint={{
-              "fill-color": targetColor.fill,
+              "fill-color": ["get", "fill"],
               "fill-opacity": ACCENTS.target.fillOpacity,
             }}
           />
-          <Layer
-            id="target-line"
-            type="line"
-            layout={{ "line-join": "round", "line-cap": "round" }}
-            paint={{
-              "line-color": targetColor.line,
-              "line-width": ACCENTS.target.lineWidth,
-              "line-opacity": ACCENTS.target.lineOpacity,
-            }}
-          />
+          {[false, true].map((open) => (
+            <Layer
+              key={String(open)}
+              id={open ? "target-line-open" : "target-line"}
+              type="line"
+              filter={lineOf(open)}
+              layout={{ "line-join": "round", "line-cap": open ? "butt" : "round" }}
+              paint={{
+                "line-color": ["get", "line"],
+                "line-width": ACCENTS.target.lineWidth,
+                "line-opacity": ACCENTS.target.lineOpacity,
+                ...(open ? { "line-dasharray": OPEN_DASH } : {}),
+              }}
+            />
+          ))}
         </Source>
       )}
 
-      {referenceFeature && (
-        <Source id="reference" type="geojson" data={referenceFeature}>
+      {referenceData && (
+        <Source id="reference" type="geojson" data={referenceData}>
           <Layer
             id={REFERENCE_FILL}
             type="fill"
+            filter={isFill}
             paint={{
-              "fill-color": referenceColor.fill,
+              "fill-color": ["get", "fill"],
               "fill-opacity": ACCENTS.reference.fillOpacity,
               "fill-opacity-transition": { duration: 130, delay: 0 },
             }}
           />
-          <Layer
-            id="reference-line"
-            type="line"
-            layout={{ "line-join": "round", "line-cap": "round" }}
-            paint={{
-              "line-color": referenceColor.line,
-              "line-width": ACCENTS.reference.lineWidth,
-              "line-opacity": ACCENTS.reference.lineOpacity,
-            }}
-          />
+          {[false, true].map((open) => (
+            <Layer
+              key={String(open)}
+              id={open ? "reference-line-open" : "reference-line"}
+              type="line"
+              filter={lineOf(open)}
+              layout={{ "line-join": "round", "line-cap": open ? "butt" : "round" }}
+              paint={{
+                "line-color": ["get", "line"],
+                "line-width": ACCENTS.reference.lineWidth,
+                "line-opacity": ACCENTS.reference.lineOpacity,
+                ...(open ? { "line-dasharray": OPEN_DASH } : {}),
+              }}
+            />
+          ))}
         </Source>
       )}
+
+      {/* Ski resorts: runs in their grade's color, lifts in ink, over both
+          outlines. X's are redrawn with it per drag frame (paintReference). */}
+      {(
+        [
+          [SKI_TARGET, skiTarget],
+          [SKI_REFERENCE, skiReference],
+        ] as const
+      ).map(
+        ([id, data]) =>
+          data && (
+            <Source key={id} id={id} type="geojson" data={data}>
+              <Layer
+                id={`${id}-runs`}
+                type="line"
+                filter={["==", ["get", "kind"], "run"]}
+                layout={{ "line-join": "round", "line-cap": "round" }}
+                paint={{
+                  "line-color": ["get", "c"],
+                  "line-width": RUN_WIDTH,
+                  "line-opacity": 0.9,
+                }}
+              />
+              <Layer
+                id={`${id}-lifts`}
+                type="line"
+                filter={["==", ["get", "kind"], "lift"]}
+                layout={{ "line-cap": "butt" }}
+                paint={{
+                  "line-color": ["get", "c"],
+                  "line-width": LIFT_WIDTH,
+                  "line-opacity": 0.85,
+                  "line-dasharray": [6, 1.5],
+                }}
+              />
+            </Source>
+          ),
+      )}
     </Map>
+    {focused && referencePlace && (
+      <RotateHandle
+        mapRef={mapRef}
+        center={knobCenter}
+        shape={knobShape}
+        rotation={rotation}
+        onTurn={turnLive}
+        onCommit={onRotate}
+        color={colors.reference[0]?.ink ?? "currentColor"}
+        label={referencePlace.shortLabel}
+      />
+    )}
     {/* Desktop map chrome (bottom-right, hidden on mobile). */}
     <MapControls
       mapRef={mapRef}
@@ -563,8 +734,7 @@ export default function SpanMap({
       canReset={canReset}
       resetLabel={resetLabel}
       readout={readout}
-      referenceColor={referenceColor}
-      targetColor={targetColor}
+      readoutColors={colors}
     />
     </>
   );

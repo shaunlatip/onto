@@ -114,6 +114,55 @@ body {
   transition: width 0.42s cubic-bezier(0.34, 1.5, 0.5, 1);
 }
 
+/* The add-a-place "+" sits over the end of a side's last name (PlaceSlot's
+   AddNudge) instead of beside it, so revealing it never resizes the sentence.
+   The name's last letters fade out under it along an eased curve, so the word
+   still reads. The mask layer is 2.15em wider than the name: at rest its
+   transparent end hangs past the name (nothing hidden); revealed, it slides
+   left to cover the last ~1em. mask-position animates; mask-image wouldn't.
+   Same hover-intent delay as the button, none on the way out. */
+[data-nudge-host] > span > [data-part] {
+  mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    transparent 1em,
+    rgb(0 0 0 / 0.15) 1.18em,
+    rgb(0 0 0 / 0.42) 1.38em,
+    rgb(0 0 0 / 0.72) 1.62em,
+    rgb(0 0 0 / 0.92) 1.88em,
+    #000 2.15em
+  );
+  mask-size: calc(100% + 2.15em) 100%;
+  mask-repeat: no-repeat;
+  mask-position: left center;
+  transition:
+    opacity 150ms ease,
+    mask-position 220ms var(--ease-out-soft);
+}
+@media (hover: hover) {
+  .group\/slot:hover [data-nudge-host] > span > [data-part] {
+    mask-position: right center;
+    transition-delay: 0ms, 120ms;
+  }
+}
+[data-nudge-host]:has([data-add]:focus-visible) > span > [data-part] {
+  mask-position: right center;
+}
+/* Touch has no hover to reveal it: the "+" keeps a fixed space of its own. */
+@media (hover: none) {
+  [data-nudge-host] {
+    padding-right: 1.3em;
+  }
+  [data-nudge-host] > span > [data-part] {
+    mask-image: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-nudge-host] > span > [data-part] {
+    transition: opacity 150ms ease;
+  }
+}
+
 /* Gentle text change: blur-fade in (inline-safe, no transform). */
 .span-morph {
   animation: span-morph 0.34s cubic-bezier(0.23, 1, 0.32, 1);

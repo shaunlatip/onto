@@ -21,15 +21,21 @@ type Metric = (typeof METRICS)[number];
  *  already lists every one. */
 const MAX_LISTED = 3;
 
-/** One side's names, in its color, as running English: "the Bay Area",
- *  "Miami-Dade County and Monroe County", "A, B and 3 others". */
+/** Each side's part colors, in the same order as its readout names. */
+export interface ReadoutColors {
+  reference: SpanColor[];
+  target: SpanColor[];
+}
+
+/** One side's names, each in its part's color, as running English: "the Bay
+ *  Area", "Miami-Dade County and Monroe County", "A, B and 3 others". */
 function NameList({
   names,
-  color,
+  colors,
   capitalize,
 }: {
   names: string[];
-  color: SpanColor;
+  colors: SpanColor[];
   capitalize?: boolean;
 }) {
   const shown = names.length > MAX_LISTED ? names.slice(0, MAX_LISTED - 1) : names;
@@ -49,7 +55,7 @@ function NameList({
         <MorphText
           text={n}
           className="font-semibold transition-colors duration-300"
-          style={{ color: color.ink }}
+          style={{ color: colors[i]?.ink }}
         />
       </span>
     );
@@ -69,8 +75,7 @@ function fmtNum(km: number, isArea: boolean, unit: AreaUnit): string {
 
 interface ReadoutProps {
   data: ReadoutData;
-  referenceColor: SpanColor;
-  targetColor: SpanColor;
+  colors: ReadoutColors;
 }
 
 /** The comparison — ratio and both figures — without any surrounding chrome.
@@ -79,8 +84,7 @@ interface ReadoutProps {
  *  comes from the wrapper. */
 export function ReadoutContent({
   data,
-  referenceColor,
-  targetColor,
+  colors,
   variant,
 }: ReadoutProps & { variant: "card" | "bar" }) {
   const [metric, setMetric] = useState<Metric>("size");
@@ -124,7 +128,7 @@ export function ReadoutContent({
 
   const claim = (
     <>
-      <NameList names={data.familiarNames} color={referenceColor} capitalize />{" "}
+      <NameList names={data.familiarNames} colors={colors.reference} capitalize />{" "}
       {data.familiarNames.length > 1 ? "are" : "is"}{" "}
       {sameSize ? (
         <>about the same {metricBtn} as</>
@@ -134,7 +138,7 @@ export function ReadoutContent({
           the {metricBtn} of
         </>
       )}{" "}
-      <NameList names={data.newNames} color={targetColor} />
+      <NameList names={data.newNames} colors={colors.target} />
     </>
   );
   const figures = (
@@ -176,8 +180,7 @@ export function ReadoutContent({
  *  same content fused into the bottom-bar pill (see BottomBar). */
 export default function Readout({
   data,
-  referenceColor,
-  targetColor,
+  colors,
 }: ReadoutProps) {
   return (
     <Glass
@@ -190,8 +193,7 @@ export default function Readout({
       <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-foreground/[0.03] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
       <ReadoutContent
         data={data}
-        referenceColor={referenceColor}
-        targetColor={targetColor}
+        colors={colors}
         variant="card"
       />
     </Glass>

@@ -3,6 +3,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -14,7 +15,16 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ShimmerGroup } from "@/components/ui/shimmer";
 import { splitThe, takesThe } from "@/lib/article";
 import type { SpanColor } from "@/lib/colors";
+import {
+  DETAIL_TIMEOUT_MS,
+  fetchBoundary,
+  PREVIEW_GRACE_MS,
+  timeout,
+  WAIT_FOR_DETAIL_BELOW,
+} from "@/lib/boundary";
 import { clipSelectedGeometry, prefetchLandMask } from "@/lib/landmask";
+import { loadResort, prefetchSkiIndex, resortGeometry } from "@/lib/ski";
+import { detailThreshold, PREVIEW_THRESHOLD } from "@/lib/osm";
 import { geocode, type GeocodeResult } from "@/lib/nominatim";
 import type { PlaceGeometry, PlacePart } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,6 +33,7 @@ import {
   loadWorld,
   placesIn,
   prefetchWorldIndex,
+  worldOpenZones,
   worldPlaceGeometry,
   worldSuggestions,
 } from "@/lib/worlds";
@@ -46,17 +57,47 @@ export interface WorldLock {
 
 const worldKey = (r: { world?: { id: string } }) => r.world?.id ?? "earth";
 
-/** A result's final outline: a fictional place's comes with its world's
- *  download; a live OSM boundary is clipped to land first. */
-async function resultGeometry(r: GeocodeResult): Promise<PlaceGeometry | null> {
-  if (r.world) return worldPlaceGeometry(r.world.id, r.id);
-  if (r.geometry && r.needsLandClip) return clipSelectedGeometry(r.geometry);
-  return r.geometry;
+function landClipped(r: GeocodeResult, g: PlaceGeometry): Promise<PlaceGeometry> {
+  return r.needsLandClip ? clipSelectedGeometry(g) : Promise.resolve(g);
+}
+
+/** Whether a live OSM result has a finer boundary worth a second request. A
+ *  place big enough (a large state, a country) already gets a preview as fine
+ *  as the detailed fetch would be. */
+function wantsDetail(r: GeocodeResult): r is GeocodeResult & { osm: string; diag: number } {
+  return !!r.osm && !!r.diag && detailThreshold(r.diag) < PREVIEW_THRESHOLD;
+}
+
+/** A result's outline to show now, and, when that's only the search preview,
+ *  the detailed one still on its way. A fictional place's comes with its
+ *  world's download. A live OSM place shows its detailed boundary (sized to
+ *  the place, see /api/boundary) when it arrives quickly or the place is small;
+ *  a big place shows the preview at once and resolves to detail after. Every
+ *  OSM boundary is clipped to land first. */
+async function resultGeometry(r: GeocodeResult): Promise<{
+  geometry: PlaceGeometry | null;
+  detail?: Promise<PlaceGeometry | null>;
+}> {
+  if (r.world) return { geometry: await worldPlaceGeometry(r.world.id, r.id) };
+  if (r.ski) return { geometry: await resortGeometry(r.ski.id) };
+  if (!r.geometry) return { geometry: null };
+  if (!wantsDetail(r)) return { geometry: await landClipped(r, r.geometry) };
+
+  const detail = fetchBoundary(r.osm, r.diag).then((g) =>
+    g ? landClipped(r, g) : null,
+  );
+  const small = r.diag < WAIT_FOR_DETAIL_BELOW;
+  const early = await Promise.race([
+    detail,
+    timeout(small ? DETAIL_TIMEOUT_MS : PREVIEW_GRACE_MS),
+  ]);
+  if (early) return { geometry: early };
+  return { geometry: await landClipped(r, r.geometry), detail };
 }
 
 /** The menu's second line for a result. */
 function resultDetail(r: GeocodeResult): string {
-  if (!r.geometry && !r.world) return "No boundary available";
+  if (!r.geometry && !r.world && !r.ski) return "No boundary available";
   // `?? label`: responses cached before `detail` existed
   return r.detail ?? r.label;
 }
@@ -72,6 +113,8 @@ interface GeocodeInputProps {
   /** Session color once selected; null while empty (neutral typing). */
   color: SpanColor | null;
   onSelect: (part: PlacePart) => void;
+  /** A picked place's detailed outline arrived after its preview was shown. */
+  onRefine?: (id: string, geometry: PlaceGeometry) => void;
   placeholder: string;
   autoFocus?: boolean;
   /** Offered when this pick can leave its slot (the slot has others). */
@@ -89,6 +132,7 @@ export default function GeocodeInput({
   value,
   color,
   onSelect,
+  onRefine,
   placeholder,
   autoFocus,
   onRemove,
@@ -138,7 +182,7 @@ export default function GeocodeInput({
     : listed.map((r) => ({ type: "result", r, blocked: block(r) }));
   const pickable = (row: Row) =>
     row.type === "remove" ||
-    (!row.blocked && (!!row.r.geometry || !!row.r.world));
+    (!row.blocked && (!!row.r.geometry || !!row.r.world || !!row.r.ski));
   const selectable = rows.filter(pickable);
   // The listbox exists only once there are rows; loading and "no places" are
   // status text, not an (empty) listbox.
@@ -221,8 +265,9 @@ export default function GeocodeInput({
   // stacking/overflow). Imperative style writes only — no re-render churn.
   // Re-placed whenever the field or the composer around it changes size (the
   // pill grows as you type under `field-sizing: content`, which moves the
-  // field without any resize or scroll event), plus on window resize.
-  useEffect(() => {
+  // field without any resize or scroll event), plus on window resize. A layout
+  // effect, so the menu is placed before its first paint, never at 0,0.
+  useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const r = rootRef.current?.getBoundingClientRect();
@@ -288,19 +333,30 @@ export default function GeocodeInput({
     }
     const r = row.r;
     setSelecting(r.id);
-    const geometry = await resultGeometry(r).catch(() => null);
+    const { geometry, detail } = await resultGeometry(r).catch(() => ({
+      geometry: null,
+      detail: undefined,
+    }));
     if (!geometry) {
       setSelecting(null);
       setFailed(true);
       return;
     }
+    // Where the world's map stops on land, its outline is drawn dashed.
+    const open = r.world ? worldOpenZones(r.world.id) : undefined;
     onSelect({
       id: r.id,
       label: r.label,
       shortLabel: r.shortLabel,
       geometry,
       ...(r.world ? { world: r.world } : {}),
+      ...(open ? { open } : {}),
+      ...(r.ski ? { ski: r.ski.id } : {}),
     });
+    // The preview is on screen; swap in the detailed outline when it lands.
+    // This field may have unmounted by then (the slot re-renders as a list),
+    // so the update goes by id to whichever side still holds the place.
+    void detail?.then((g) => g && onRefine?.(r.id, g)).catch(() => {});
     refocusValue.current =
       fromKeyboard && document.activeElement === inputRef.current;
     reset();
@@ -312,9 +368,11 @@ export default function GeocodeInput({
   function highlight(i: number) {
     setActive(i);
     const row = selectable[i];
-    if (row?.type === "result" && row.r.world) {
-      loadWorld(row.r.world.id).catch(() => {});
-    }
+    if (row?.type !== "result") return;
+    if (row.r.world) loadWorld(row.r.world.id).catch(() => {});
+    else if (row.r.ski) void loadResort(row.r.ski.id);
+    // Same for a real place's detailed boundary (small, and CDN-cached).
+    else if (wantsDetail(row.r)) void fetchBoundary(row.r.osm, row.r.diag);
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
@@ -567,6 +625,7 @@ export default function GeocodeInput({
             // than waiting on a multi-MB download at click time.
             prefetchLandMask();
             prefetchWorldIndex();
+            prefetchSkiIndex();
           }}
           onBlur={() => {
             // Tabbing away from an empty "add another" field closes it.

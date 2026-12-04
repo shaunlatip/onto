@@ -2,6 +2,7 @@ import { bbox } from "@turf/turf";
 import type { MultiPolygon, Polygon } from "geojson";
 import { clipToLandWithMask } from "./landclip-core.mjs";
 import { decodeIndex, hydratePolygon } from "./maskcodec.mjs";
+import { clipWater, WATER_CLIP_DIAG } from "./waterclip";
 
 /** Two-tier land clipping, shared by the clip worker and the main-thread
  *  fallback (src/lib/landmask.ts). Mirrors the old server heuristic in
@@ -93,6 +94,8 @@ export async function clipWithTiers(geometry: Area): Promise<Area> {
         const clipped = clipToLandWithMask(geometry, candidates, {
           coarse: false,
         }) as Area | null;
+        // Small places: sharpen the coast against the basemap's own water.
+        if (clipped && diag < WATER_CLIP_DIAG) return clipWater(clipped, fb);
         if (clipped) return clipped;
         // A null clip means "entirely over water" — for a real place that's a
         // mask gap, not truth; fall through to coarse rather than vanish.

@@ -35,7 +35,9 @@ function chaikinRing(ring, iterations, maxCut) {
 const smoothPolygon = (poly, iterations, maxCut) =>
   poly.map((ring) => chaikinRing(ring, iterations, maxCut));
 
-/** 1% of the geometry's bbox diagonal, in degrees. */
+/** 0.3% of the geometry's bbox diagonal, in degrees. Enough to round off an
+ *  admin boundary's staircase; small enough that a campus's rectangular
+ *  parcels stay rectangles instead of melting into octagons. */
 function cutCap(polys) {
   let w = Infinity;
   let s = Infinity;
@@ -49,7 +51,7 @@ function cutCap(polys) {
       if (y > n) n = y;
     }
   }
-  return Math.hypot(e - w, n - s) * 0.01;
+  return Math.hypot(e - w, n - s) * 0.003;
 }
 
 /**

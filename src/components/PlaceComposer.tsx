@@ -2,18 +2,19 @@
 
 import PlaceSlot from "@/components/PlaceSlot";
 import type { SpanColor } from "@/lib/colors";
-import type { Place, PlacePart } from "@/lib/types";
+import type { Place, PlaceGeometry, PlacePart } from "@/lib/types";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { cn } from "@/lib/utils";
 
 interface PlaceComposerProps {
   reference: Place | null;
   target: Place | null;
-  referenceColor: SpanColor | null;
-  targetColor: SpanColor | null;
+  referenceColors: SpanColor[];
+  targetColors: SpanColor[];
   onReference: (parts: PlacePart[]) => void;
   onTarget: (parts: PlacePart[]) => void;
   onSwap: () => void;
+  onRefine: (id: string, geometry: PlaceGeometry) => void;
   /** Compact pill (both chosen) vs larger getting-started state. */
   compact: boolean;
 }
@@ -36,11 +37,12 @@ const LONGER = 96;
 export default function PlaceComposer({
   reference,
   target,
-  referenceColor,
-  targetColor,
+  referenceColors,
+  targetColors,
   onReference,
   onTarget,
   onSwap,
+  onRefine,
   compact,
 }: PlaceComposerProps) {
   const canSwap = !!reference && !!target;
@@ -67,8 +69,9 @@ export default function PlaceComposer({
       See{" "}
       <PlaceSlot
         parts={reference?.parts ?? []}
-        color={referenceColor}
+        colors={referenceColors}
         onChange={onReference}
+        onRefine={onRefine}
         placeholder={isMobile ? "somewhere" : "somewhere you know"}
         autoFocus={!compact}
       />{" "}
@@ -97,8 +100,9 @@ export default function PlaceComposer({
       )}{" "}
       <PlaceSlot
         parts={target?.parts ?? []}
-        color={targetColor}
+        colors={targetColors}
         onChange={onTarget}
+        onRefine={onRefine}
         placeholder="somewhere new"
       />
     </div>

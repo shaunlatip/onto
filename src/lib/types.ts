@@ -1,4 +1,4 @@
-import type { Feature, Polygon, MultiPolygon } from "geojson";
+import type { Feature, Polygon, MultiPolygon, Position } from "geojson";
 
 export type PlaceGeometry = Polygon | MultiPolygon;
 
@@ -25,6 +25,11 @@ export interface PlacePart {
   shortLabel: string;
   geometry: PlaceGeometry;
   world?: WorldRef;
+  /** Fictional places only: areas (lon/lat rings) where the world's map just
+   *  stops. Outline there is a map edge, not a coast, and draws dashed. */
+  open?: Position[][];
+  /** Ski resorts: the resort's id in the ski dataset (runs, lifts, stats). */
+  ski?: string;
 }
 
 /** Most places a single slot can combine ("Miami-Dade County, Monroe County…"). */
@@ -53,6 +58,13 @@ export interface Place {
   feature: Feature<PlaceGeometry>;
   /** Outline in its centroid's frame, for fast overlay placement (the moving X). */
   local: LocalRings;
+  /** Each part's own outline, drawn in its own color: at home (for Y) and in
+   *  the shared centroid frame (for X), so the parts move as one. */
+  partFeatures: Feature<PlaceGeometry>[];
+  partLocal: LocalRings[];
+  /** Per part, polygon, ring: 1 where the segment from vertex i to i+1 runs
+   *  along a fictional map's edge. Null for a part with no such edges. */
+  partOpen: (Uint8Array[][] | null)[];
   /** Centroid latitudes [south, north] between which the placed outline stays
    *  inside the map's ±85.05° edge. Always includes the place's own latitude. */
   latRange: [number, number];

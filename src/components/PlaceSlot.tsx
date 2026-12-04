@@ -3,7 +3,7 @@
 import { Fragment, useRef, useState } from "react";
 import GeocodeInput, { type WorldLock } from "@/components/GeocodeInput";
 import type { SpanColor } from "@/lib/colors";
-import { MAX_PARTS, type PlacePart } from "@/lib/types";
+import { MAX_PARTS, type PlaceGeometry, type PlacePart } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Phosphor plus (bold weight reads at text size). */
@@ -25,8 +25,10 @@ const lockOf = (parts: PlacePart[]): WorldLock | undefined => {
 
 interface PlaceSlotProps {
   parts: PlacePart[];
-  color: SpanColor | null;
+  /** One per part, in order. */
+  colors: SpanColor[];
   onChange: (parts: PlacePart[]) => void;
+  onRefine: (id: string, geometry: PlaceGeometry) => void;
   placeholder: string;
   autoFocus?: boolean;
 }
@@ -38,8 +40,9 @@ interface PlaceSlotProps {
  *  faintly. Picking from it opens one more field at the end of the list. */
 export default function PlaceSlot({
   parts,
-  color,
+  colors,
   onChange,
+  onRefine,
   placeholder,
   autoFocus,
 }: PlaceSlotProps) {
@@ -61,6 +64,7 @@ export default function PlaceSlot({
       <GeocodeInput
         value={null}
         color={null}
+        onRefine={onRefine}
         onSelect={(p) => onChange([p])}
         placeholder={placeholder}
         autoFocus={autoFocus}
@@ -81,12 +85,16 @@ export default function PlaceSlot({
       {parts.map((part, i) => (
         <Fragment key={part.id}>
           {i > 0 && " "}
-          <span className="whitespace-nowrap">
+          <span
+            className="relative whitespace-nowrap"
+            data-nudge-host={i === parts.length - 1 && canAdd ? "" : undefined}
+          >
           {lead(i)}
           <GeocodeInput
             value={part}
-            color={color}
+            color={colors[i] ?? null}
             placeholder={placeholder}
+            onRefine={onRefine}
             onSelect={(p) => {
               // Re-picking a place already in the list just drops the copy.
               const next = parts.map((x, j) => (j === i ? p : x));
@@ -115,11 +123,12 @@ export default function PlaceSlot({
           {lead(parts.length)}
           <GeocodeInput
             value={null}
-            color={color}
+            color={null}
             placeholder="another place"
             // oxlint-disable-next-line jsx-a11y/no-autofocus -- the user just pressed "+"; the new field is where they type next
             autoFocus
             worldLock={lockOf(parts)}
+            onRefine={onRefine}
             onSelect={(p) => {
               setAdding(false);
               if (!parts.some((x) => x.id === p.id)) onChange([...parts, p]);
@@ -136,36 +145,29 @@ export default function PlaceSlot({
   );
 }
 
-/** The "+" after a side's last name. Revealed by width (not just opacity) so
- *  the resting sentence has no gap where the button waits; the pill eases to
- *  fit. Shown on hover of the side, on keyboard focus, and faintly on touch. */
+/** The "+" for a side's last name. It sits over the end of the name, which
+ *  fades out beneath it (see [data-nudge-host] in globals.css), so showing it
+ *  never changes the sentence's width. Shown on hover of the side after a short
+ *  hover-intent delay, at once on keyboard focus, and faintly on touch, where
+ *  it gets its own space instead since nothing moves there. */
 function AddNudge({ onAdd }: { onAdd: () => void }) {
   return (
-    <span
+    <button
+      type="button"
+      data-add
+      onClick={onAdd}
+      aria-label="Add another place to this side"
+      title="Add another place"
       className={cn(
-        "inline-grid grid-cols-[0fr] align-baseline transition-[grid-template-columns] duration-200 ease-out-soft",
-        "group-hover/slot:grid-cols-[1fr] has-[:focus-visible]:grid-cols-[1fr] [@media(hover:none)]:grid-cols-[1fr]",
+        "absolute right-0 top-1/2 inline-grid h-[1.05em] w-[1.05em] -translate-y-[42%] cursor-pointer place-items-center rounded-full outline-none",
+        "bg-foreground/[0.07] text-foreground/60 transition-[opacity,background-color,color,scale] duration-150 ease-out-soft",
+        "opacity-0 group-hover/slot:opacity-100 group-hover/slot:delay-[120ms] focus-visible:opacity-100 focus-visible:delay-0 focus-visible:ring-2 focus-visible:ring-foreground/40 [@media(hover:none)]:opacity-60",
+        "hover:bg-foreground/[0.12] hover:text-foreground active:scale-90",
+        // a comfortable hit area beyond the small glyph
+        "before:absolute before:-inset-1.5",
       )}
     >
-      <span className="min-w-0 overflow-hidden">
-        <button
-          type="button"
-          data-add
-          onClick={onAdd}
-          aria-label="Add another place to this side"
-          title="Add another place"
-          className={cn(
-            "relative ml-[0.22em] inline-grid h-[1.05em] w-[1.05em] translate-y-[0.08em] cursor-pointer place-items-center rounded-full outline-none",
-            "bg-foreground/[0.07] text-foreground/55 transition-[opacity,background-color,color,scale] duration-150 ease-out-soft",
-            "opacity-0 group-hover/slot:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-foreground/40 [@media(hover:none)]:opacity-60",
-            "hover:bg-foreground/[0.12] hover:text-foreground active:scale-90",
-            // a comfortable hit area beyond the small glyph
-            "before:absolute before:-inset-1.5",
-          )}
-        >
-          <PlusIcon />
-        </button>
-      </span>
-    </span>
+      <PlusIcon />
+    </button>
   );
 }
