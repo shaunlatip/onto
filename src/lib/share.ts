@@ -21,8 +21,9 @@ import { worldPlaceGeometry, worldResultById } from "./worlds";
  *  where it was dragged and turned to. `y` (repeated): a part of the new
  *  place. Each part is its OSM ref and bounding-box diagonal (live places) or
  *  its id (resorts, regions, metros, fictional places). `c`: each part's
- *  palette index, X's parts then Y's, so the colors match the sender's. `c`,
- *  `view`, `map` and `bg` appear only when they differ from the defaults. */
+ *  palette index, X's parts then Y's, so the colors match the sender's.
+ *  `original=1`: both places shown where they really are. `c`, `view`, `map`,
+ *  `bg` and `original` appear only when they differ from the defaults. */
 
 type Projection = "globe" | "mercator";
 
@@ -35,6 +36,8 @@ export interface ShareState {
   projection: Projection;
   styleKey: string;
   bgKey: string;
+  /** Both places shown where they really are, not X over Y. */
+  originalLocations: boolean;
 }
 
 interface SharedPart {
@@ -50,6 +53,7 @@ export interface SharedLink {
   projection: Projection;
   styleKey?: string;
   bgKey?: string;
+  originalLocations: boolean;
 }
 
 /** Percent-encode, but leave the characters a query reads fine with. */
@@ -84,6 +88,7 @@ export function shareUrl(base: string, s: ShareState): string {
   if (s.projection === "mercator") q.push("view=flat");
   if (s.styleKey !== DEFAULT_MAP_STYLE_KEY) q.push(`map=${enc(s.styleKey)}`);
   if (s.bgKey !== DEFAULT_BACKGROUND_KEY) q.push(`bg=${enc(s.bgKey)}`);
+  if (s.originalLocations) q.push("original=1");
   return `${base}?${q.join("&")}`;
 }
 
@@ -126,6 +131,7 @@ export function readShareLink(search: string): SharedLink | null {
     reference,
     target,
     projection: q.get("view") === "flat" ? "mercator" : "globe",
+    originalLocations: q.get("original") === "1",
     ...(MAP_STYLES.some((m) => m.key === map) ? { styleKey: map! } : {}),
     ...(BACKGROUND_STYLES.some((b) => b.key === bg) ? { bgKey: bg! } : {}),
   };

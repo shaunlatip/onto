@@ -22,6 +22,7 @@ import {
   buildFromParts,
   featureBounds,
   groupPoses,
+  mergeBounds,
   placeFeatures,
   readout,
   unionBounds,
@@ -90,6 +91,8 @@ function HomeInner() {
   const [viewMoved, setViewMoved] = useState(false);
   // A shared link being opened, and whether it worked.
   const [opening, setOpening] = useState<"loading" | "failed" | null>(null);
+  // Setting: show X where it really is, beside Y, instead of laid over Y.
+  const [originalLocations, setOriginalLocations] = useState(false);
 
   // Opened from a shared link: rebuild the comparison and its view, then drop
   // the query so the address bar is the plain page again. The page never
@@ -116,6 +119,7 @@ function HomeInner() {
       recolor(ref, tgt);
       setPoses(o.poses);
       setProjection(link.projection);
+      setOriginalLocations(link.originalLocations);
       if (link.styleKey) setStyleKey(link.styleKey);
       if (link.bgKey) setBgKey(link.bgKey);
       setOpening(null);
@@ -228,6 +232,11 @@ function HomeInner() {
   const credits = useMemo(() => (world ? worldAttribution(world) : []), [world]);
   const shownProjection = world ? "mercator" : projection;
 
+  // Original locations only mean something when both places are on the same
+  // map: a fictional place has no spot on the real Earth, or in another world.
+  const sameMap = !reference || !target || reference.world?.id === target.world?.id;
+  const inPlace = originalLocations && sameMap;
+
   // X's parts in order, each at its own pose or its share of the whole
   // place's landing spot on Y.
   const referencePoses = useMemo<Pose[] | null>(() => {
@@ -235,25 +244,28 @@ function HomeInner() {
     const home = groupPoses(reference, (target ?? reference).center);
     return reference.parts.map((p, i) => poses[p.id] ?? home[i]);
   }, [reference, target, poses]);
-  const referenceData = useMemo(
-    () =>
-      reference && referencePoses
-        ? placeFeatures(reference, colors.reference, referencePoses)
-        : null,
-    [reference, colors, referencePoses],
-  );
+  // In place, X is drawn like Y: at home, as it really is. Its poses are kept
+  // for when the setting is turned off again.
+  const referenceData = useMemo(() => {
+    if (!reference || !referencePoses) return null;
+    return inPlace
+      ? placeFeatures(reference, colors.reference)
+      : placeFeatures(reference, colors.reference, referencePoses);
+  }, [reference, colors, referencePoses, inPlace]);
   const targetData = useMemo(
     () => (target ? placeFeatures(target, colors.target) : null),
     [target, colors],
   );
   const skiTarget = useMemo(() => skiHome(target), [target]);
   const skiReference = useMemo(
-    () => skiPlaced(reference, referencePoses),
-    [reference, referencePoses],
+    () => (inPlace ? skiHome(reference) : skiPlaced(reference, referencePoses)),
+    [reference, referencePoses, inPlace],
   );
 
-  const fitKey = `${reference?.id ?? ""}|${target?.id ?? ""}`;
+  const fitKey = `${reference?.id ?? ""}|${target?.id ?? ""}|${inPlace}`;
   const fitBounds = useMemo<Bounds | null>(() => {
+    if (reference && target && inPlace)
+      return mergeBounds(featureBounds(target.feature), featureBounds(reference.feature));
     if (reference && target)
       return unionBounds(target, reference, target.center);
     if (target) return featureBounds(target.feature);
@@ -280,6 +292,7 @@ function HomeInner() {
           target: target.parts,
           poses,
           colors: [...colors.reference, ...colors.target],
+          originalLocations,
           projection,
           styleKey,
           bgKey,
@@ -319,6 +332,12 @@ function HomeInner() {
         onViewMovedChange={setViewMoved}
         readout={r}
         shareUrl={makeShareUrl}
+        pinned={inPlace}
+        originalLocations={{
+          on: originalLocations,
+          available: sameMap,
+          onToggle: () => setOriginalLocations((on) => !on),
+        }}
       />
 
       {/* Wordmark — desktop only; opens the live glass controls panel. On hover
@@ -414,6 +433,7 @@ function HomeInner() {
             onSwap={swap}
             onRefine={refine}
             compact={both}
+            joiner={inPlace ? "with" : "on"}
           />
         </Glass>
       </div>

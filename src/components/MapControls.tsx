@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
 import { Glass } from "@/components/Glass";
+import OriginalLocationsSwitch from "@/components/OriginalLocationsSwitch";
+import type { OriginalLocationsSetting } from "@/lib/types";
 import { SENT_LABEL, useShareLink } from "@/lib/useShareLink";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +25,8 @@ const ICON = {
     "M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z",
   check:
     "M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z",
+  kebab:
+    "M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm-12-52a12,12,0,1,0-12-12A12,12,0,0,0,128,76Zm0,104a12,12,0,1,0,12,12A12,12,0,0,0,128,180Z",
 } as const;
 
 function Icon({ d }: { d: string }) {
@@ -42,6 +46,7 @@ interface MapControlsProps {
   /** Makes a link to the comparison; null (no share button) until both
    *  places are set. */
   shareUrl: (() => string) | null;
+  originalLocations: OriginalLocationsSetting;
 }
 
 /** Desktop-only map chrome (bottom-right). On mobile these actions fold into the
@@ -52,6 +57,7 @@ export default function MapControls({
   projection,
   onToggleProjection,
   shareUrl,
+  originalLocations,
 }: MapControlsProps) {
   const [isFull, setIsFull] = useState(false);
   const { share, sent, done } = useShareLink(shareUrl);
@@ -152,6 +158,77 @@ export default function MapControls({
           className={cn(btn, "rounded-xl")}
         >
           <Icon d={isFull ? ICON.fullscreenExit : ICON.fullscreen} />
+        </button>
+      </Glass>
+
+      <SettingsMenu setting={originalLocations} buttonClass={btn} />
+    </div>
+  );
+}
+
+/** The kebab at the foot of the column: map settings that aren't worth a
+ *  button of their own. Opens to the left; focus moves to its first control,
+ *  and Escape or a click outside closes it and hands focus back. */
+function SettingsMenu({
+  setting,
+  buttonClass,
+}: {
+  setting: OriginalLocationsSetting;
+  buttonClass: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const firstRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    firstRef.current?.focus();
+    const onDoc = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      {open && (
+        <div
+          id={panelId}
+          className="absolute bottom-0 right-full mr-2.5 duration-150 ease-out-soft motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-1"
+        >
+          <Glass className="w-72 rounded-xl">
+            <OriginalLocationsSwitch
+              ref={firstRef}
+              setting={setting}
+              className="rounded-xl px-3.5 py-2.5 text-sm text-foreground/80 outline-none transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-foreground/40"
+            />
+          </Glass>
+        </div>
+      )}
+      <Glass className="flex flex-col rounded-xl">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label="Map settings"
+          title="Map settings"
+          aria-expanded={open}
+          aria-controls={open ? panelId : undefined}
+          className={cn(buttonClass, "rounded-xl", open && "bg-foreground/[0.08] text-foreground")}
+        >
+          <Icon d={ICON.kebab} />
         </button>
       </Glass>
     </div>
