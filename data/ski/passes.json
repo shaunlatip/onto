@@ -1,0 +1,2293 @@
+{
+  "about": "Ikon Pass and Epic Pass destinations, hand-checked against OpenSkiMap ski areas. Used by scripts/build-ski.mjs.",
+  "season": "2026-27",
+  "compiledAt": "2026-12-04",
+  "seasonNotes": {
+    "ikon": "Confirmed 2026-27: ikonpass.com/en/destinations marks Beidahu, Lake Songhua and Madarao as New and the nav links 26/27 Pass Usage; the Ischgl page says Galtur, Kappl and See are new for 26/27; the bonus mountain page is labelled 26/27. Destinations page lists 78 destinations (15 Rockies, 12 West Coast/PNW, 14 Midwest/East, 10 Canada, 9 Europe, 3 Oceania, 14 Asia, 1 South America). Bonus mountains (2 days, Ikon Pass only) are included below with bonus=true.",
+    "epic": "Mostly confirmed 2026-27. epicpass.com/region/europe/france.aspx references 2026/27 for Les 3 Vallees; epicaustraliapass.com.au Europe page covers the 2026 Epic Australia Pass (Nov 2026 to May 2027); Zillertal expansion reported for 2026-27 (SnowBrains, Snowstash). epicpass.com/region/partners.aspx still carries a 'New for 25/26 Season' label but lists the 26/27 Zillertal terms. Main Epic pass pages sit behind a Vail waiting room and could not be fetched; the owned-resort list comes from OnTheSnow's 2026/27 Epic buyer's guide cross-checked with Wikipedia."
+  },
+  "sources": {
+    "ikon": [
+      "https://www.ikonpass.com/en/destinations",
+      "https://www.ikonpass.com/en/bonus-mountain-program",
+      "https://www.ikonpass.com/en/destinations/ischgl",
+      "https://www.ikonpass.com/en/destinations/chamonix-mont-blanc-valley",
+      "https://www.ikonpass.com/en/destinations/mt-t",
+      "https://lifted.ikonpass.com/whats-new-ikon-pass-2026-2027/",
+      "https://secure.businesswire.com/news/home/20260910987202/en/Three-New-to-the-Asia-Crew-Ikon-Pass-Expands-Further-Into-Japan-and-China-for-Winter-2627",
+      "https://snowbrains.com/ikon-pass-adds-more-resorts/",
+      "https://www.alterramtn.co/en/news/find-even-more-joy-in-europe-this-season-ikon-pass-welcomes-five-mountains-of-valle-d’aosta-in-italy-for-winter-25-26",
+      "https://cervinia.it/en/promo/ikon-pass",
+      "https://www.stmoritz.com/en/directory/sports/ski-snowboard/ikon-pass",
+      "https://forfait.megeve.com/hiver/en/ikon-pass/",
+      "https://www.palarinsal.com/en/ski-pass/ikon-pass"
+    ],
+    "epic": [
+      "https://www.epicpass.com/region/partners.aspx",
+      "https://www.epicpass.com/region/europe/france.aspx",
+      "https://www.epicpass.com/region/europe/switzerland.aspx",
+      "https://www.epicpass.com/region/europe/austria.aspx",
+      "https://www.epicpass.com/region/europe/italy.aspx",
+      "https://www.epicpass.com/regions/japan/hakuba-valley.aspx",
+      "http://www.epicaustraliapass.com.au/pass-access/europe",
+      "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "https://en.wikipedia.org/wiki/Epic_Pass",
+      "https://snowbrains.com/epic-pass-expands-access-zillertal/",
+      "https://snowstash.com/news/2026/05/epic-pass-zillertal-valley-2026-27"
+    ]
+  },
+  "fields": {
+    "osm": "OpenSkiMap ski area id prefixes this destination maps to (hand-checked). If absent, the build matches by name within 40 km of lat/lon.",
+    "rename": "Optional display name per OpenSkiMap id prefix, used when the OSM name is awkward.",
+    "members": "Individual mountains of a multi-mountain destination; each matched area gets the pass and the destination name as a search alias.",
+    "bonus": "Ikon Bonus Mountain (2 days on the full Ikon Pass, not on Base). Still tagged ikon.",
+    "matchNote": "How the destination maps onto OpenSkiMap areas, when it is not one-to-one.",
+    "unmatched":"Reason no OpenSkiMap area exists for this destination."
+  },
+  "destinations": [
+    {
+      "pass": "ikon",
+      "name": "Alta Ski Area",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.59,
+      "lon": -111.64,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "317407e2"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Arapahoe Basin",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.64,
+      "lon": -105.87,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Unlimited on Ikon Base Pass from 26/27 per lifted.ikonpass.com",
+      "osm": [
+        "1e281ff3"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Aspen Snowmass",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.19,
+      "lon": -106.88,
+      "members": [
+        "Aspen Mountain",
+        "Aspen Highlands",
+        "Buttermilk",
+        "Snowmass"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "26/27: Base Pass gets 5 days at Snowmass only",
+      "osm": [
+        "2a2d5ad1",
+        "04694631",
+        "aecc514c",
+        "03b56bd4"
+      ],
+      "rename": {
+        "03b56bd4": "Snowmass"
+      }
+    },
+    {
+      "pass": "ikon",
+      "name": "Big Sky Resort",
+      "cc": "us",
+      "region": "Montana",
+      "lat": 45.28,
+      "lon": -111.4,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "d4086b2e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Brighton",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.6,
+      "lon": -111.58,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "ab2b5807"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Copper Mountain Resort",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.5,
+      "lon": -106.15,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "0bab3102"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Deer Valley Resort",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.62,
+      "lon": -111.48,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "b7a20021"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Eldora Mountain Resort",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.94,
+      "lon": -105.58,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "a2909bf2"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Jackson Hole Mountain Resort",
+      "cc": "us",
+      "region": "Wyoming",
+      "lat": 43.59,
+      "lon": -110.85,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "2b812055"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Snowbasin",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 41.21,
+      "lon": -111.86,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "423504a1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Snowbird",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.58,
+      "lon": -111.66,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "8cbbb46c"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Solitude Mountain Resort",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.62,
+      "lon": -111.59,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "b40e9251"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Steamboat",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 40.46,
+      "lon": -106.8,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "52670964"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Taos Ski Valley",
+      "cc": "us",
+      "region": "New Mexico",
+      "lat": 36.6,
+      "lon": -105.45,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "8faa21d5"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Winter Park Resort",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.88,
+      "lon": -105.76,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "eac3283b"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Alyeska Resort",
+      "cc": "us",
+      "region": "Alaska",
+      "lat": 60.97,
+      "lon": -149.1,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "aacaa8c5"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Big Bear Mountain Resort",
+      "cc": "us",
+      "region": "California",
+      "lat": 34.23,
+      "lon": -116.89,
+      "members": [
+        "Bear Mountain",
+        "Snow Summit"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "78bac123",
+        "553e5c08"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Crystal Mountain",
+      "cc": "us",
+      "region": "Washington",
+      "lat": 46.93,
+      "lon": -121.48,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "89f555b5"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "June Mountain",
+      "cc": "us",
+      "region": "California",
+      "lat": 37.77,
+      "lon": -119.09,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "1f94daed"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Mammoth Mountain",
+      "cc": "us",
+      "region": "California",
+      "lat": 37.63,
+      "lon": -119.03,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "ba4944ec"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Mt. Bachelor",
+      "cc": "us",
+      "region": "Oregon",
+      "lat": 43.98,
+      "lon": -121.69,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "df0ebcea"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Palisades Tahoe",
+      "cc": "us",
+      "region": "California",
+      "lat": 39.19,
+      "lon": -120.24,
+      "members": [
+        "Palisades (Olympic Valley)",
+        "Alpine (Alpine Meadows)"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "fa7bea0b",
+        "01fc9176"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Schweitzer",
+      "cc": "us",
+      "region": "Idaho",
+      "lat": 48.37,
+      "lon": -116.62,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "13b3d7f0"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Sierra-at-Tahoe",
+      "cc": "us",
+      "region": "California",
+      "lat": 38.8,
+      "lon": -120.08,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "0558a463"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Snow Valley",
+      "cc": "us",
+      "region": "California",
+      "lat": 34.22,
+      "lon": -117.04,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "11f2099e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Sun Valley",
+      "cc": "us",
+      "region": "Idaho",
+      "lat": 43.67,
+      "lon": -114.38,
+      "members": [
+        "Bald Mountain",
+        "Dollar Mountain"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "b9ec1edd",
+        "1c76331e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "The Summit at Snoqualmie",
+      "cc": "us",
+      "region": "Washington",
+      "lat": 47.42,
+      "lon": -121.42,
+      "members": [
+        "Alpental",
+        "Summit West",
+        "Summit Central",
+        "Summit East"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "012af613",
+        "fae4cdfb"
+      ],
+      "matchNote": "OpenSkiMap has Alpental and Summit West as areas; Summit Central and East runs are not separate areas."
+    },
+    {
+      "pass": "ikon",
+      "name": "Blue Mountain Resort",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 40.81,
+      "lon": -75.52,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "4bca16dc"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Boyne Mountain",
+      "cc": "us",
+      "region": "Michigan",
+      "lat": 45.16,
+      "lon": -84.93,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "449aa402"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Camelback Resort",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 41.05,
+      "lon": -75.36,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "f34b05b6"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Granite Peak Resort",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 44.93,
+      "lon": -89.68,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (March 2026 press release)",
+      "osm": [
+        "462af608"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Killington-Pico",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 43.63,
+      "lon": -72.81,
+      "members": [
+        "Killington",
+        "Pico Mountain"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "ac774efd",
+        "5263141e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Loon Mountain",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 44.04,
+      "lon": -71.62,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "84db6675"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Lutsen Mountains",
+      "cc": "us",
+      "region": "Minnesota",
+      "lat": 47.66,
+      "lon": -90.72,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (March 2026 press release)",
+      "osm": [
+        "952dd748"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Snowriver Mountain Resort",
+      "cc": "us",
+      "region": "Michigan",
+      "lat": 46.48,
+      "lon": -89.97,
+      "members": [
+        "Jackson Creek Summit",
+        "Black Jack"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (March 2026 press release). Coordinates near Wakefield/Bessemer, approximate.",
+      "osm": [
+        "f2b439be",
+        "459353fc"
+      ],
+      "matchNote": "Black Jack is mapped in OSM as Black River Basin."
+    },
+    {
+      "pass": "ikon",
+      "name": "Snowshoe Mountain",
+      "cc": "us",
+      "region": "West Virginia",
+      "lat": 38.41,
+      "lon": -79.99,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "1facaf3d"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Stratton",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 43.11,
+      "lon": -72.91,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "29d4f325"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Sugarbush Resort",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 44.14,
+      "lon": -72.9,
+      "members": [
+        "Lincoln Peak",
+        "Mount Ellen"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "51088afb"
+      ],
+      "matchNote": "One OpenSkiMap area covers Lincoln Peak and Mount Ellen."
+    },
+    {
+      "pass": "ikon",
+      "name": "Sugarloaf",
+      "cc": "us",
+      "region": "Maine",
+      "lat": 45.03,
+      "lon": -70.31,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "ba6f009c"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Sunday River",
+      "cc": "us",
+      "region": "Maine",
+      "lat": 44.47,
+      "lon": -70.86,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "54bceeb6"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "The Highlands",
+      "cc": "us",
+      "region": "Michigan",
+      "lat": 45.47,
+      "lon": -84.92,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "d70a38ef"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Blue Mountain",
+      "cc": "ca",
+      "region": "Ontario",
+      "lat": 44.5,
+      "lon": -80.31,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "c5f70b63"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Cypress Mountain",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 49.4,
+      "lon": -123.2,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "7599cb6e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Le Massif de Charlevoix",
+      "cc": "ca",
+      "region": "Quebec",
+      "lat": 47.28,
+      "lon": -70.57,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "ef6c8dc1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Panorama",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 50.46,
+      "lon": -116.24,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "7f0f9748"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "RED Mountain",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 49.1,
+      "lon": -117.82,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "d43bd0f1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Revelstoke Mountain Resort",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 50.96,
+      "lon": -118.16,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "f2df72ab"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "SilverStar Mountain",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 50.36,
+      "lon": -119.06,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (March 2026 press release)",
+      "osm": [
+        "ca99961a"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "SkiBig3",
+      "cc": "ca",
+      "region": "Alberta",
+      "lat": 51.2,
+      "lon": -115.8,
+      "members": [
+        "Banff Sunshine",
+        "Lake Louise",
+        "Mt Norquay"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Members are spread ~50 km apart. Banff Sunshine 51.08,-115.77; Mt Norquay 51.20,-115.60; Lake Louise 51.44,-116.15 (about 35 km from the entry point).",
+      "osm": [
+        "2e930948",
+        "df5bcaa2",
+        "aedc10b0"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Sun Peaks Resort",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 50.88,
+      "lon": -119.88,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "9f1d7996"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Tremblant",
+      "cc": "ca",
+      "region": "Quebec",
+      "lat": 46.21,
+      "lon": -74.58,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "b7cad93e"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Chamonix Mont-Blanc Valley",
+      "cc": "fr",
+      "region": "Haute-Savoie",
+      "lat": 45.95,
+      "lon": 6.9,
+      "members": [
+        "Grands Montets",
+        "Les Houches",
+        "Le Tour/Balme",
+        "La Flégère",
+        "Le Brévent"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations/chamonix-mont-blanc-valley",
+      "note": "Ikon page lists these five areas; Aiguille du Midi not listed",
+      "osm": [
+        "412da978",
+        "ea9dfe26",
+        "c2fba992",
+        "3f17bde1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Megève Ski Area",
+      "cc": "fr",
+      "region": "Haute-Savoie",
+      "lat": 45.85,
+      "lon": 6.62,
+      "members": [
+        "Rochebrune",
+        "Mont d'Arbois",
+        "Le Jaillet",
+        "Côte 2000"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added 2025-26. Members per Storm Skiing/forfait.megeve.com; some sources say the ticket covers the wider Évasion Mont-Blanc area (Saint-Gervais, Combloux, Les Contamines), unconfirmed.",
+      "osm": [
+        "97a14ced"
+      ],
+      "matchNote": "OpenSkiMap \"Megève\" area. The wider Evasion Mont Blanc area is not tagged."
+    },
+    {
+      "pass": "ikon",
+      "name": "Dolomiti Superski",
+      "cc": "it",
+      "region": "South Tyrol / Trentino / Veneto",
+      "lat": 46.53,
+      "lon": 11.85,
+      "members": [
+        "Cortina d'Ampezzo",
+        "Kronplatz / Plan de Corones",
+        "Alta Badia",
+        "Val Gardena / Alpe di Siusi",
+        "Val di Fassa / Carezza",
+        "Arabba / Marmolada",
+        "3 Zinnen Dolomites / Tre Cime",
+        "Val di Fiemme / Obereggen",
+        "San Martino di Castrozza / Passo Rolle",
+        "Valle Isarco (Plose, Gitschberg Jochtal)",
+        "Alpe Lusia / San Pellegrino",
+        "Civetta"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "12 areas spread over ~100 km; point is the Sella group. Match by member names, not the point. Member list from general knowledge of Dolomiti Superski, not from the Ikon page.",
+      "osm": [
+        "2f313098",
+        "02196b1e",
+        "0295b165",
+        "04d84a37",
+        "fca6e2a2",
+        "dcb15d6d",
+        "e615b3d3",
+        "4962137f",
+        "ab796170",
+        "3768b8c9",
+        "748fee00",
+        "11b42733",
+        "4984dcad",
+        "00e3880c",
+        "525c3d6d",
+        "6ff57b9f"
+      ],
+      "matchNote": "The umbrella \"Dolomiti Superski\" area is included alongside its member areas, so runs appear in both."
+    },
+    {
+      "pass": "ikon",
+      "name": "Valle d'Aosta",
+      "cc": "it",
+      "region": "Aosta Valley",
+      "lat": 45.75,
+      "lon": 7.3,
+      "members": [
+        "Courmayeur Mont Blanc",
+        "Cervino Ski Paradise (Breuil-Cervinia)",
+        "La Thuile",
+        "Monterosa Ski",
+        "Pila"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added 2025-26. Five areas spread ~70 km across the valley; point is near Aosta/Pila. Courmayeur 45.80,6.95; Cervinia 45.93,7.63; La Thuile 45.71,6.93; Monterosa (Champoluc) 45.83,7.73. The Ikon destination subpage returned 404; members from Alterra press release.",
+      "osm": [
+        "f93e7406",
+        "fc76f378",
+        "064c2584",
+        "80f1b9fb",
+        "5ffd86e2"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Grandvalira Resorts Andorra",
+      "cc": "ad",
+      "region": "Andorra",
+      "lat": 42.57,
+      "lon": 1.6,
+      "members": [
+        "Grandvalira",
+        "Ordino Arcalís",
+        "Pal Arinsal"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Pal Arinsal inclusion per palarinsal.com Ikon page (2025-26 wording); not checked on the Ikon subpage",
+      "osm": [
+        "de4f884c",
+        "066c4b2d",
+        "5ecb0638"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Ischgl",
+      "cc": "at",
+      "region": "Tyrol",
+      "lat": 47,
+      "lon": 10.32,
+      "members": [
+        "Ischgl/Samnaun (Silvretta Arena)",
+        "Silvapark Galtür",
+        "Kappl",
+        "See"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations/ischgl",
+      "note": "Galtür, Kappl and See new for 26/27 per the Ikon Ischgl page; days shared across areas. Samnaun is in Switzerland.",
+      "osm": [
+        "7c2f2690",
+        "0f17e89d",
+        "5b89c3ba",
+        "fb20868f"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Kitzbühel",
+      "cc": "at",
+      "region": "Tyrol",
+      "lat": 47.43,
+      "lon": 12.37,
+      "members": [
+        "Hahnenkamm / Kitzbühel",
+        "Kirchberg",
+        "Jochberg",
+        "Pass Thurn",
+        "Kitzbüheler Horn",
+        "Bichlalm"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Member list from general knowledge of KitzSki, not from the Ikon page",
+      "osm": [
+        "1eeb56a8"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "St. Moritz",
+      "cc": "ch",
+      "region": "Graubünden",
+      "lat": 46.48,
+      "lon": 9.86,
+      "members": [
+        "Corviglia / Piz Nair",
+        "Corvatsch / Furtschellas",
+        "Diavolezza / Lagalb",
+        "Zuoz",
+        "Samedan",
+        "Pontresina / Languard",
+        "La Punt",
+        "Maloja",
+        "S-chanf"
+      ],
+      "source": "https://www.stmoritz.com/en/directory/sports/ski-snowboard/ikon-pass",
+      "note": "Nine areas per St. Moritz tourism and 2024 Ikon release; Ikon St. Moritz subpage returned 404. Smaller areas list is from secondary sources.",
+      "osm": [
+        "f9beaf4e",
+        "13756027",
+        "b46b8286",
+        "2d73aefe",
+        "c146a146",
+        "c9044985",
+        "8864d970"
+      ],
+      "matchNote": "Samedan and S-chanf have no downhill area in OpenSkiMap."
+    },
+    {
+      "pass": "ikon",
+      "name": "Zermatt Matterhorn",
+      "cc": "ch",
+      "region": "Valais",
+      "lat": 45.98,
+      "lon": 7.74,
+      "members": [
+        "Zermatt (Sunnegga-Rothorn, Gornergrat, Matterhorn Glacier Paradise)",
+        "Breuil-Cervinia",
+        "Valtournenche"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Cervinia side is also covered by the separate Valle d'Aosta allocation; cross-border days deduct from both per cervinia.it. Members from general knowledge.",
+      "osm": [
+        "fc76f378",
+        "097fee0c"
+      ],
+      "rename": {
+        "fc76f378": "Zermatt Matterhorn"
+      },
+      "matchNote": "OpenSkiMap maps Zermatt and Breuil-Cervinia as one area."
+    },
+    {
+      "pass": "ikon",
+      "name": "Coronet Peak, The Remarkables & Mt Hutt",
+      "cc": "nz",
+      "region": "Otago / Canterbury",
+      "lat": -44.99,
+      "lon": 168.77,
+      "members": [
+        "Coronet Peak",
+        "The Remarkables",
+        "Mt Hutt"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Mt Hutt is ~300 km from Queenstown (-43.47,171.53); Coronet Peak -44.93,168.74; Remarkables -45.05,168.81. Point is between the two Queenstown areas.",
+      "osm": [
+        "8d51d2e1",
+        "976d9a75",
+        "560383c6"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Mt Buller",
+      "cc": "au",
+      "region": "Victoria",
+      "lat": -37.15,
+      "lon": 146.44,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "fa088740"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Thredbo",
+      "cc": "au",
+      "region": "New South Wales",
+      "lat": -36.5,
+      "lon": 148.3,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "d02b7dc1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "APPI Resort",
+      "cc": "jp",
+      "region": "Iwate",
+      "lat": 40,
+      "lon": 140.97,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "a1014f93"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Arai Mountain Resort",
+      "cc": "jp",
+      "region": "Niigata",
+      "lat": 37.02,
+      "lon": 138.17,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Formerly Lotte Arai Resort",
+      "osm": [
+        "9d8adf25"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Furano Ski Resort",
+      "cc": "jp",
+      "region": "Hokkaido",
+      "lat": 43.33,
+      "lon": 142.36,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "e1974296"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Madarao Mountain Resort",
+      "cc": "jp",
+      "region": "Nagano",
+      "lat": 36.86,
+      "lon": 138.3,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (Sept 2026 press release)",
+      "osm": [
+        "b7e060a1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Mt.T",
+      "cc": "jp",
+      "region": "Gunma",
+      "lat": 36.83,
+      "lon": 138.93,
+      "source": "https://www.ikonpass.com/en/destinations/mt-t",
+      "note": "Mt. Tanigawa ski area near Minakami (Tanigawadake Tenjindaira). Exact OSM name may differ.",
+      "osm": [
+        "d7645928"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Myoko Suginohara Ski Resort",
+      "cc": "jp",
+      "region": "Niigata",
+      "lat": 36.88,
+      "lon": 138.15,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "f80221da"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Nekoma Mountain",
+      "cc": "jp",
+      "region": "Fukushima",
+      "lat": 37.62,
+      "lon": 140.08,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Formerly Alts Bandai and Nekoma ski areas (linked); coordinates approximate",
+      "osm": [
+        "e8cdffc4"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Niseko United",
+      "cc": "jp",
+      "region": "Hokkaido",
+      "lat": 42.86,
+      "lon": 140.68,
+      "members": [
+        "Grand Hirafu",
+        "Hanazono",
+        "Niseko Village",
+        "Annupuri"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "7467b4b9"
+      ],
+      "matchNote": "One OpenSkiMap area covers all four Niseko United resorts."
+    },
+    {
+      "pass": "ikon",
+      "name": "Shiga Kogen Mountain Resort",
+      "cc": "jp",
+      "region": "Nagano",
+      "lat": 36.73,
+      "lon": 138.5,
+      "members": [
+        "Yakebitaiyama",
+        "Okushiga Kogen",
+        "Ichinose",
+        "Takamagahara",
+        "Nishitateyama",
+        "Sun Valley",
+        "Maruike",
+        "Hasuike",
+        "Giant",
+        "Kumanoyu",
+        "Yokoteyama",
+        "Terakoyama"
+      ],
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Shiga Kogen has ~18 linked areas; the main ones are listed from general knowledge",
+      "osm": [
+        "e8db6fae",
+        "894ab14e",
+        "302846b0",
+        "956c33e7",
+        "6da2b2a9",
+        "bf9a1316",
+        "ea53f7cb",
+        "0b454312",
+        "f62b32b5",
+        "f7ad90ac",
+        "30e931ea",
+        "9bb5e653"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Zao Onsen Ski Resort",
+      "cc": "jp",
+      "region": "Yamagata",
+      "lat": 38.16,
+      "lon": 140.42,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "7cfdd8cc"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Mona Yongpyong",
+      "cc": "kr",
+      "region": "Gangwon (Pyeongchang)",
+      "lat": 37.64,
+      "lon": 128.68,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "a41ce043"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Beidahu Ski Resort",
+      "cc": "cn",
+      "region": "Jilin",
+      "lat": 43.42,
+      "lon": 126.12,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (Sept 2026 press release). Coordinates approximate (Yongji County, west of Jilin city); verify against OSM.",
+      "osm": [
+        "1de6206a"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Lake Songhua Resort",
+      "cc": "cn",
+      "region": "Jilin",
+      "lat": 43.72,
+      "lon": 126.67,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Added for 2026-27 (Sept 2026 press release). Daqingshan, southeast of Jilin city. Coordinates approximate; verify against OSM.",
+      "osm": [
+        "a61289e1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Yunding Snow Park",
+      "cc": "cn",
+      "region": "Hebei (Chongli, Zhangjiakou)",
+      "lat": 40.96,
+      "lon": 115.4,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "note": "Coordinates approximate",
+      "osm": [
+        "25d31b46"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Valle Nevado",
+      "cc": "cl",
+      "region": "Región Metropolitana",
+      "lat": -33.36,
+      "lon": -70.25,
+      "source": "https://www.ikonpass.com/en/destinations",
+      "osm": [
+        "5599f5c5"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Tamarack Resort",
+      "cc": "us",
+      "region": "Idaho",
+      "lat": 44.67,
+      "lon": -116.12,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days, Ikon Pass only (not Base)",
+      "osm": [
+        "db31b406"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Giants Ridge",
+      "cc": "us",
+      "region": "Minnesota",
+      "lat": 47.58,
+      "lon": -92.3,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days, Ikon Pass only (not Base)",
+      "osm": [
+        "d3455072"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Grouse Mountain",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 49.38,
+      "lon": -123.08,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days, Ikon Pass only (not Base)",
+      "osm": [
+        "167ec497"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Snowy Range Ski Area",
+      "cc": "us",
+      "region": "Wyoming",
+      "lat": 41.34,
+      "lon": -106.18,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days, new for 26/27",
+      "osm": [
+        "a02a76c3"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Wild Mountain",
+      "cc": "us",
+      "region": "Minnesota",
+      "lat": 45.48,
+      "lon": -92.71,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "1befbcd1"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Buck Hill",
+      "cc": "us",
+      "region": "Minnesota",
+      "lat": 44.72,
+      "lon": -93.29,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "ae0e274a"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Ski Butternut",
+      "cc": "us",
+      "region": "Massachusetts",
+      "lat": 42.18,
+      "lon": -73.32,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "693e9c8d"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Jiminy Peak",
+      "cc": "us",
+      "region": "Massachusetts",
+      "lat": 42.56,
+      "lon": -73.29,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "c72edda7"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Cranmore Mountain Resort",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 44.06,
+      "lon": -71.11,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "0ca8f9b8"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Devil's Head Resort",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 43.43,
+      "lon": -89.64,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days",
+      "osm": [
+        "d00cf562"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Caberfae Peaks",
+      "cc": "us",
+      "region": "Michigan",
+      "lat": 44.25,
+      "lon": -85.72,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain: 2 days, new for 26/27",
+      "osm": [
+        "be947d2f"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Crystal Ridge",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 42.92,
+      "lon": -88.04,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain marked new on the page, terms not listed. Franklin, WI; coordinates approximate.",
+      "osm": [
+        "fd6a3231"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Little Switzerland",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 43.4,
+      "lon": -88.15,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain marked new on the page, terms not listed. Slinger, WI; coordinates approximate.",
+      "osm": [
+        "29f8e0b5"
+      ]
+    },
+    {
+      "pass": "ikon",
+      "name": "Nordic Mountain",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 44.03,
+      "lon": -89.31,
+      "bonus": true,
+      "source": "https://www.ikonpass.com/en/bonus-mountain-program",
+      "note": "Bonus Mountain marked new on the page, terms not listed. Wild Rose, WI; coordinates approximate.",
+      "osm": [
+        "9c2b06be"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Vail",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.61,
+      "lon": -106.36,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "88a22ba2"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Beaver Creek",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.6,
+      "lon": -106.52,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "1185f091"
+      ],
+      "rename": {
+        "1185f091": "Beaver Creek"
+      }
+    },
+    {
+      "pass": "epic",
+      "name": "Breckenridge",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.48,
+      "lon": -106.07,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "27206747"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Keystone",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 39.58,
+      "lon": -105.94,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "7d855b81"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Crested Butte",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 38.9,
+      "lon": -106.97,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "c7ba4496"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Park City Mountain",
+      "cc": "us",
+      "region": "Utah",
+      "lat": 40.65,
+      "lon": -111.52,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned. Includes the Canyons Village side (40.69,-111.56).",
+      "osm": [
+        "3dad9d62"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Telluride",
+      "cc": "us",
+      "region": "Colorado",
+      "lat": 37.94,
+      "lon": -107.83,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner resort",
+      "osm": [
+        "c036edc5"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Heavenly",
+      "cc": "us",
+      "region": "California / Nevada",
+      "lat": 38.94,
+      "lon": -119.94,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "3f61859b"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Northstar",
+      "cc": "us",
+      "region": "California",
+      "lat": 39.27,
+      "lon": -120.12,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "717fe0e8"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Kirkwood",
+      "cc": "us",
+      "region": "California",
+      "lat": 38.68,
+      "lon": -120.07,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "718db266"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Stevens Pass",
+      "cc": "us",
+      "region": "Washington",
+      "lat": 47.74,
+      "lon": -121.09,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "53a4f73e"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Afton Alps",
+      "cc": "us",
+      "region": "Minnesota",
+      "lat": 44.86,
+      "lon": -92.79,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "37f4ea45"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Alpine Valley",
+      "cc": "us",
+      "region": "Ohio",
+      "lat": 41.53,
+      "lon": -81.26,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "209437aa"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Boston Mills",
+      "cc": "us",
+      "region": "Ohio",
+      "lat": 41.26,
+      "lon": -81.56,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned. Wikipedia combines Boston Mills-Brandywine; OnTheSnow lists separately.",
+      "osm": [
+        "cd7f28de"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Brandywine",
+      "cc": "us",
+      "region": "Ohio",
+      "lat": 41.27,
+      "lon": -81.54,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "abc97db7"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Hidden Valley (Missouri)",
+      "cc": "us",
+      "region": "Missouri",
+      "lat": 38.53,
+      "lon": -90.67,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned. Eureka, MO.",
+      "osm": [
+        "05913b1b"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Mad River Mountain",
+      "cc": "us",
+      "region": "Ohio",
+      "lat": 40.32,
+      "lon": -83.69,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "305c84e4"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Mt. Brighton",
+      "cc": "us",
+      "region": "Michigan",
+      "lat": 42.54,
+      "lon": -83.81,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "eb223379"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Paoli Peaks",
+      "cc": "us",
+      "region": "Indiana",
+      "lat": 38.55,
+      "lon": -86.51,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "a3712cf8"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Snow Creek",
+      "cc": "us",
+      "region": "Missouri",
+      "lat": 39.42,
+      "lon": -94.86,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "88471079"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Wilmot Mountain",
+      "cc": "us",
+      "region": "Wisconsin",
+      "lat": 42.51,
+      "lon": -88.19,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "5a1a80c1"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Attitash",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 44.08,
+      "lon": -71.23,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "513237f9"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Big Boulder",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 41.05,
+      "lon": -75.6,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "d80406be"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Crotched Mountain",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 42.99,
+      "lon": -71.87,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "414efa2c"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Hidden Valley (Pennsylvania)",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 40.05,
+      "lon": -79.24,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "04a5001a"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Hunter Mountain",
+      "cc": "us",
+      "region": "New York",
+      "lat": 42.2,
+      "lon": -74.23,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "0220b917"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Jack Frost",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 41.11,
+      "lon": -75.65,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "4fbb6591"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Laurel Mountain",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 40.12,
+      "lon": -79.17,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "c4e2d22a"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Liberty Mountain",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 39.76,
+      "lon": -77.37,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "6fab99ca"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Mount Snow",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 42.96,
+      "lon": -72.92,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "74dd4473"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Mount Sunapee",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 43.33,
+      "lon": -72.08,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "8107ea0d"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Okemo",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 43.4,
+      "lon": -72.72,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "d4448911"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Roundtop Mountain Resort",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 40.11,
+      "lon": -76.93,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "67139981"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Seven Springs",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 40.02,
+      "lon": -79.3,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "58ebc983"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Stowe",
+      "cc": "us",
+      "region": "Vermont",
+      "lat": 44.53,
+      "lon": -72.78,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "1688ce1f"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Whitetail",
+      "cc": "us",
+      "region": "Pennsylvania",
+      "lat": 39.74,
+      "lon": -77.93,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "97655053"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Wildcat Mountain",
+      "cc": "us",
+      "region": "New Hampshire",
+      "lat": 44.26,
+      "lon": -71.24,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "0df6f263"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Whistler Blackcomb",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 50.09,
+      "lon": -122.93,
+      "members": [
+        "Whistler Mountain",
+        "Blackcomb Mountain"
+      ],
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "19291bcc"
+      ],
+      "matchNote": "One OpenSkiMap area covers both mountains."
+    },
+    {
+      "pass": "epic",
+      "name": "Fernie Alpine Resort",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 49.46,
+      "lon": -115.09,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "ecea3ea3"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Kicking Horse Mountain Resort",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 51.3,
+      "lon": -117.05,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "64e116da"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Kimberley Alpine Resort",
+      "cc": "ca",
+      "region": "British Columbia",
+      "lat": 49.68,
+      "lon": -116.01,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "14471d68"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Nakiska",
+      "cc": "ca",
+      "region": "Alberta",
+      "lat": 50.94,
+      "lon": -115.15,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "629f4173"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Mont-Sainte-Anne",
+      "cc": "ca",
+      "region": "Quebec",
+      "lat": 47.08,
+      "lon": -70.9,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "3785c88c"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Stoneham",
+      "cc": "ca",
+      "region": "Quebec",
+      "lat": 47.03,
+      "lon": -71.38,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner (Resorts of the Canadian Rockies)",
+      "osm": [
+        "baa17f75"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Perisher",
+      "cc": "au",
+      "region": "New South Wales",
+      "lat": -36.4,
+      "lon": 148.41,
+      "members": [
+        "Perisher Valley",
+        "Smiggin Holes",
+        "Guthega",
+        "Blue Cow"
+      ],
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "562a20a6"
+      ],
+      "matchNote": "One OpenSkiMap area covers Perisher Valley, Smiggin Holes, Guthega and Blue Cow."
+    },
+    {
+      "pass": "epic",
+      "name": "Falls Creek",
+      "cc": "au",
+      "region": "Victoria",
+      "lat": -36.86,
+      "lon": 147.28,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "a280690d"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Hotham",
+      "cc": "au",
+      "region": "Victoria",
+      "lat": -36.98,
+      "lon": 147.13,
+      "source": "https://www.onthesnow.com/news/a/619177/buyer-s-guide-to-the-epic-pass",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "aea2abf2"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Hakuba Valley",
+      "cc": "jp",
+      "region": "Nagano",
+      "lat": 36.72,
+      "lon": 137.84,
+      "members": [
+        "Hakuba Happo-one",
+        "Hakuba 47",
+        "Hakuba Goryu (ABLE Hakuba Goryu)",
+        "Hakuba Iwatake",
+        "Tsugaike Mountain Resort",
+        "Hakuba Cortina",
+        "Hakuba Norikura Onsen",
+        "White Resort Hakuba Sanosaka",
+        "Kashimayari",
+        "Jigatake"
+      ],
+      "source": "https://www.epicpass.com/regions/japan/hakuba-valley.aspx",
+      "note": "Partner. 5 consecutive days across all 10 resorts. Valley spans ~25 km north-south (Jigatake 36.60 to Cortina 36.83).",
+      "osm": [
+        "071cfb85",
+        "6d8c8a9a",
+        "c841118d",
+        "18cba912",
+        "0cbcc6a3",
+        "b602362c",
+        "9e9a84ef",
+        "ece5006c",
+        "351e73f4",
+        "a49c1598"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Rusutsu",
+      "cc": "jp",
+      "region": "Hokkaido",
+      "lat": 42.75,
+      "lon": 140.9,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner",
+      "osm": [
+        "24ee5141"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Andermatt-Sedrun-Disentis",
+      "cc": "ch",
+      "region": "Uri / Graubünden",
+      "lat": 46.66,
+      "lon": 8.7,
+      "members": [
+        "Andermatt (Gemsstock, Nätschen)",
+        "Sedrun",
+        "Disentis"
+      ],
+      "source": "https://www.epicpass.com/region/europe/switzerland.aspx",
+      "note": "Vail Resorts owned (55% stake). Andermatt 46.63,8.59; Disentis 46.71,8.85.",
+      "osm": [
+        "989d5aae",
+        "41a3d206",
+        "f5f2c00b"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Crans-Montana",
+      "cc": "ch",
+      "region": "Valais",
+      "lat": 46.32,
+      "lon": 7.48,
+      "source": "https://www.epicpass.com/region/europe/switzerland.aspx",
+      "note": "Vail Resorts owned",
+      "osm": [
+        "7764d597"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Verbier 4 Vallées",
+      "cc": "ch",
+      "region": "Valais",
+      "lat": 46.13,
+      "lon": 7.3,
+      "members": [
+        "Verbier",
+        "Nendaz",
+        "Veysonnaz",
+        "Thyon",
+        "La Tzoumaz",
+        "Bruson"
+      ],
+      "source": "https://www.epicpass.com/region/europe/switzerland.aspx",
+      "note": "Partner. Epic page says 6 resorts in four valleys but does not name them; member names from general knowledge.",
+      "osm": [
+        "fa9477e2"
+      ],
+      "matchNote": "One OpenSkiMap area covers Verbier, La Tzoumaz, Nendaz, Veysonnaz and Thyon. Bruson has no separate area."
+    },
+    {
+      "pass": "epic",
+      "name": "Les 3 Vallées",
+      "cc": "fr",
+      "region": "Savoie",
+      "lat": 45.35,
+      "lon": 6.58,
+      "members": [
+        "Courchevel",
+        "Méribel",
+        "Brides-les-Bains",
+        "Les Menuires",
+        "Saint-Martin-de-Belleville",
+        "Val Thorens",
+        "Orelle"
+      ],
+      "source": "https://www.epicpass.com/region/europe/france.aspx",
+      "note": "Partner. 7 consecutive days. La Tania (part of the Courchevel side) not named on the Epic page.",
+      "osm": [
+        "68b126bc",
+        "23365b5c",
+        "e13d9d82",
+        "075db540",
+        "b66cd0bd",
+        "13ba8696",
+        "3ab7375c"
+      ],
+      "matchNote": "The umbrella \"Les Trois Vallées\" area is included alongside its member areas, so runs appear in both."
+    },
+    {
+      "pass": "epic",
+      "name": "Skirama Dolomiti",
+      "cc": "it",
+      "region": "Trentino / Lombardy",
+      "lat": 46.23,
+      "lon": 10.83,
+      "members": [
+        "Madonna di Campiglio",
+        "Pinzolo",
+        "Folgarida-Marilleva",
+        "Pontedilegno-Tonale",
+        "Pejo 3000",
+        "Paganella (Andalo-Fai della Paganella)",
+        "Monte Bondone",
+        "Alpe Cimbra (Folgaria-Lavarone)"
+      ],
+      "source": "https://www.epicpass.com/region/europe/italy.aspx",
+      "note": "Partner. 7 consecutive days. Members span ~60 km; point is Madonna di Campiglio. Folgaria 45.92,11.17 and Tonale 46.26,10.58 are well outside 15 km.",
+      "osm": [
+        "fd830ae8",
+        "6bce0c5b",
+        "29b30f99",
+        "bffad13d",
+        "d2e1e84c",
+        "64aee63c",
+        "aeb21ce1",
+        "712f8e14",
+        "9e5f29a0"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Ski Arlberg",
+      "cc": "at",
+      "region": "Tyrol / Vorarlberg",
+      "lat": 47.17,
+      "lon": 10.2,
+      "members": [
+        "St. Anton am Arlberg",
+        "St. Christoph",
+        "Stuben",
+        "Lech",
+        "Zürs"
+      ],
+      "source": "https://www.epicpass.com/region/europe/austria.aspx",
+      "note": "Partner. 3 consecutive days, only with a qualifying stay at a participating Arlberg lodging property; Epic Pass, Epic Australia Pass and lifetime passes. Warth-Schröcken (lift-linked) not named on the Epic page.",
+      "osm": [
+        "0eb3f505",
+        "66e67247",
+        "c5107fc2"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Sölden",
+      "cc": "at",
+      "region": "Tyrol",
+      "lat": 46.97,
+      "lon": 11.01,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner. 5 days. Added 2025-26.",
+      "osm": [
+        "78e5f98d"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Silvretta Montafon",
+      "cc": "at",
+      "region": "Vorarlberg",
+      "lat": 47.02,
+      "lon": 9.97,
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner. 5 days. Added 2025-26.",
+      "osm": [
+        "e61adbd6"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Saalbach & Zell am See-Kaprun",
+      "cc": "at",
+      "region": "Salzburg / Tyrol",
+      "lat": 47.33,
+      "lon": 12.7,
+      "members": [
+        "Skicircus Saalbach Hinterglemm Leogang Fieberbrunn",
+        "Kitzsteinhorn (Kaprun)",
+        "Schmittenhöhe (Zell am See)"
+      ],
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner. 5 days shared. Added 2025-26. Fieberbrunn (47.47,12.55) is ~19 km from the point.",
+      "osm": [
+        "180faeea",
+        "bc036184",
+        "6ecf3eac"
+      ]
+    },
+    {
+      "pass": "epic",
+      "name": "Zillertal",
+      "cc": "at",
+      "region": "Tyrol",
+      "lat": 47.22,
+      "lon": 11.86,
+      "members": [
+        "Mayrhofen (Penken/Ahorn)",
+        "Hintertux Glacier",
+        "Zillertal Arena",
+        "Hochzillertal-Hochfügen",
+        "Spieljoch"
+      ],
+      "source": "https://www.epicpass.com/region/partners.aspx",
+      "note": "Partner. 5 consecutive days across the valley. Mayrhofen and Hintertux added 2025-26; Zillertal Arena, Hochzillertal-Hochfügen and Spieljoch added for 2026-27 per SnowBrains/Snowstash. Valley spans ~35 km (Hintertux 47.08,11.68; Spieljoch 47.35,11.85; Zillertal Arena 47.22,12.03).",
+      "osm": [
+        "bbbfaa27",
+        "99cef648",
+        "69931ad5",
+        "0e7ba1fd",
+        "fd250230"
+      ]
+    }
+  ]
+}
