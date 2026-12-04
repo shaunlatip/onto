@@ -310,6 +310,14 @@ function centerOf(geom) {
   return [x / ring.length, y / ring.length];
 }
 
+// Run grades corrected from the resort's own ratings (data/ski/grades.json):
+// area id -> run name -> difficulty.
+const GRADES_FILE = path.join(ROOT, 'data/ski/grades.json');
+const GRADE_FIXES = new Map(
+  Object.entries(fs.existsSync(GRADES_FILE) ? JSON.parse(fs.readFileSync(GRADES_FILE, 'utf8')).areas : {})
+    .map(([id, a]) => [id, a.runs]),
+);
+
 // ---------------------------------------------------------------- 2. passes
 function loadPasses() {
   if (!fs.existsSync(PASSES_FILE)) return { destinations: [] };
@@ -469,7 +477,10 @@ async function loadRuns(areas, keep) {
         b: c[c.length - 1],
         raw: c,
       };
-      for (const id of ids) areas.get(id).runs.push(run);
+      for (const id of ids) {
+        const fixed = run.n && GRADE_FIXES.get(id)?.[run.n];
+        areas.get(id).runs.push(fixed ? { ...run, d: fixed } : run);
+      }
     }
     n++;
   }

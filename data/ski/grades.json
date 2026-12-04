@@ -1,0 +1,23 @@
+{
+  "_about": "Run grades corrected from a resort's own rating where OpenStreetMap lags behind it. Keyed by OpenSkiMap ski-area id, then by run name as it appears after cleanName() in scripts/build-ski.mjs. Only add a run when the resort's published rating and the OSM tag clearly disagree, and record where the rating came from.",
+  "areas": {
+    "fa7bea0bfe372c06b3cccc3e8113949837d688fb": {
+      "name": "Palisades Tahoe Olympic Valley",
+      "source": "https://www.palisadestahoe.com/mountain-information/mountain-report (trail list, difficulty icons)",
+      "checked": "2026-12-04",
+      "note": "Palisades re-rated about 40 runs as double black for 2022/23; OSM still tags them advanced. The resort's names differ slightly from OSM's: Chute 75 = 75 Chute, Slot = The Slot, Moseley's = Moseley's (aka West Face). West Face Alternates covers the 2nd to 5th West Face lines, all double black.",
+      "runs": {
+        "75 Chute": "expert",
+        "Dead Tree": "expert",
+        "Funnel": "expert",
+        "Moseley's (aka West Face)": "expert",
+        "North Bowl": "expert",
+        "Poulsen's Gully": "expert",
+        "Rock Garden": "expert",
+        "Tamara's": "expert",
+        "The Slot": "expert",
+        "West Face Alternates": "expert"
+      }
+    }
+  }
+}
